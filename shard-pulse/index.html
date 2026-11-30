@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+  <meta name="description" content="SHARD PULSE（碎片脉冲）：30 秒霓虹几何竞技场微增量游戏。扫碎方块收集碎片，点亮 15 节点网状技能树，进化出弹球、激光塔与连锁闪电满屏爆破。" />
+  <meta name="theme-color" content="#0B1020" />
+  <title>SHARD PULSE · 碎片脉冲</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230B1020'/%3E%3Crect x='8' y='8' width='16' height='16' rx='3' fill='%2322E5FF'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <div id="app">
+    <canvas id="arena-canvas" aria-label="SHARD PULSE 几何竞技场"></canvas>
+
+    <!-- Minimal floating top HUD -->
+    <header id="hud" aria-label="游戏状态栏">
+      <div class="hud-left">
+        <a id="back-lobby" class="icon-btn" href="../" title="返回游戏实验室">←</a>
+        <div class="brand">
+          <h1>SHARD PULSE</h1>
+          <span class="brand-sub">碎片脉冲</span>
+        </div>
+      </div>
+
+      <div class="hud-center">
+        <div id="timer-box" class="metric metric-timer">
+          <span class="metric-label">TIME</span>
+          <strong id="hud-timer">30.0s</strong>
+        </div>
+        <div class="metric metric-shards">
+          <span class="metric-label">RUN</span>
+          <strong id="hud-run-shards">+0</strong>
+        </div>
+        <div class="metric metric-total">
+          <span class="metric-label">SHARDS</span>
+          <strong id="hud-total-shards">0</strong>
+        </div>
+        <div id="overdrive-box" class="metric metric-od" hidden>
+          <span class="metric-label">OVERDRIVE</span>
+          <div class="od-bar"><span id="od-fill"></span></div>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <button id="btn-cashout" class="hud-btn" type="button" title="提前进入技能树">技能树</button>
+        <button id="btn-mute" class="icon-btn" type="button" aria-pressed="false" title="静音切换">🔊</button>
+      </div>
+    </header>
+
+    <!-- Lightweight +15s Overtime prompt (auto-dismisses after 2.2s if untouched) -->
+    <div id="overtime-banner" hidden>
+      <button id="btn-overtime" type="button">
+        <span class="ot-title">⚡ +15s OVERDRIVE 加时</span>
+        <span class="ot-sub">Demo 激励预览 · 不点 2 秒后自动结算</span>
+      </button>
+    </div>
+
+    <!-- Radial Web Skill Tree Overlay -->
+    <section id="tree-overlay" hidden aria-label="网状技能树">
+      <div class="tree-shell">
+        <div class="tree-header">
+          <div class="summary-group">
+            <div class="summary-title">
+              <span id="summary-run-label">第 1 局结算</span>
+              <span id="summary-pb" class="pb-tag" hidden>NEW BEST</span>
+            </div>
+            <div class="summary-stats">
+              <span>本局 <strong id="summary-run-shards">+0</strong> ◆</span>
+              <span>持有 <strong id="tree-total-shards">0</strong> ◆</span>
+              <span>通关进度 <strong id="tree-goal-pct">0%</strong></span>
+            </div>
+          </div>
+
+          <div class="tree-actions-top">
+            <button id="btn-double-run" class="bonus-btn" type="button" hidden>✦ 2X 本局碎片 (Demo)</button>
+            <button id="btn-trial-laser" class="bonus-btn bonus-amber" type="button" hidden>⌖ 免费试用 2 座激光塔</button>
+            <button id="btn-reset-save" class="ghost-btn" type="button" title="重置存档">重置存档</button>
+          </div>
+        </div>
+
+        <div class="branch-legend" aria-hidden="true">
+          <span><i style="background:#22E5FF"></i>手动增强</span>
+          <span><i style="background:#FF9F1C"></i>物理自动化</span>
+          <span><i style="background:#FF2E93"></i>经济生态</span>
+          <span><i style="background:#FFD700"></i>续航爆发</span>
+        </div>
+
+        <div id="tree-viewport">
+          <svg id="tree-edges" viewBox="-100 -100 200 200" preserveAspectRatio="none"></svg>
+          <div id="tree-nodes"></div>
+        </div>
+
+        <footer class="tree-footer">
+          <div id="node-inspector">
+            <div class="insp-main">
+              <div class="insp-title-row">
+                <strong id="insp-name">Core Pulse · 核心脉冲</strong>
+                <span id="insp-level">Lv.0 / 5</span>
+              </div>
+              <p id="insp-desc">基础光环伤害 +5/级</p>
+              <p id="insp-next" class="insp-next"></p>
+            </div>
+            <button id="btn-buy-node" class="buy-btn" type="button">升级 ◆ 5</button>
+          </div>
+
+          <button id="btn-play-again" class="play-btn" type="button">
+            <span>PLAY AGAIN · 再来一局</span>
+            <kbd>SPACE</kbd>
+          </button>
+        </footer>
+      </div>
+    </section>
+
+    <!-- Demo Complete Celebration Modal -->
+    <div id="complete-modal" hidden>
+      <div class="complete-card" role="dialog" aria-modal="true" aria-labelledby="complete-title">
+        <div class="complete-badge">DEMO COMPLETE</div>
+        <h2 id="complete-title">碎片脉冲 · 核心目标达成！</h2>
+        <p id="complete-body"></p>
+        <div class="complete-actions">
+          <button id="btn-endless" class="play-btn" type="button">继续无尽模式</button>
+          <button id="btn-complete-reset" class="ghost-btn" type="button">重新体验开荒</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./main.js"></script>
+</body>
+</html>
