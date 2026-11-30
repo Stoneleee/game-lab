@@ -19,8 +19,18 @@ const hudRunShards = document.getElementById('hud-run-shards');
 const hudTotalShards = document.getElementById('hud-total-shards');
 const overdriveBox = document.getElementById('overdrive-box');
 const odFill = document.getElementById('od-fill');
+const modePill = document.getElementById('mode-pill');
 const btnCashout = document.getElementById('btn-cashout');
+const hudUpgradeBadge = document.getElementById('hud-upgrade-badge');
+const btnSettings = document.getElementById('btn-settings');
+const settingsPopover = document.getElementById('settings-popover');
+const optChill = document.getElementById('opt-chill');
+const optHideNumbers = document.getElementById('opt-hide-numbers');
+const optReducedFx = document.getElementById('opt-reduced-fx');
 const btnMute = document.getElementById('btn-mute');
+
+const pauseOverlay = document.getElementById('pause-overlay');
+const btnResume = document.getElementById('btn-resume');
 
 const overtimeBanner = document.getElementById('overtime-banner');
 const btnOvertime = document.getElementById('btn-overtime');
@@ -33,12 +43,14 @@ const treeTotalShards = document.getElementById('tree-total-shards');
 const treeGoalPct = document.getElementById('tree-goal-pct');
 const btnDoubleRun = document.getElementById('btn-double-run');
 const btnTrialLaser = document.getElementById('btn-trial-laser');
+const btnTreeChill = document.getElementById('btn-tree-chill');
 const btnResetSave = document.getElementById('btn-reset-save');
 const treeEdges = document.getElementById('tree-edges');
 const treeNodes = document.getElementById('tree-nodes');
 
 const inspName = document.getElementById('insp-name');
 const inspLevel = document.getElementById('insp-level');
+const inspStatus = document.getElementById('insp-status');
 const inspDesc = document.getElementById('insp-desc');
 const inspNext = document.getElementById('insp-next');
 const btnBuyNode = document.getElementById('btn-buy-node');
@@ -80,8 +92,8 @@ const sim = new ShardPulseSim({
     onArc() {
       sound.playArc();
     },
-    onShard() {
-      sound.playShardCollect();
+    onShard(_val, combo) {
+      sound.playShardCollect(combo);
     },
     onOverdrive() {
       sound.playOverdrive();
@@ -90,6 +102,11 @@ const sim = new ShardPulseSim({
       sound.playUpgrade(lv);
       saveGame();
       renderSkillTree(id);
+    },
+    onSettingsChange(settings) {
+      syncSettingsUI(settings);
+      saveGame();
+      if (!treeOverlay.hidden) renderSkillTree();
     },
     onOvertimeOffer() {
       overtimeBanner.hidden = false;
@@ -103,6 +120,8 @@ const sim = new ShardPulseSim({
     },
     onRoundEnd() {
       overtimeBanner.hidden = true;
+      pauseOverlay.hidden = true;
+      settingsPopover.hidden = true;
       clearTimeout(overtimeDismissTimer);
       PlatformSDK.gameplayStop();
       sound.playRoundEnd();
@@ -128,20 +147,72 @@ function loadGame() {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
     if (raw) {
-      sim.importSave(JSON.parse(raw));
+      const parsed = JSON.parse(raw);
+      sim.importSave(parsed);
     }
-  } catch {}
+  } catch {
+    // Corrupted localStorage fallback: start clean without throwing
+  }
+  syncSettingsUI(sim.settings);
+}
+
+function syncSettingsUI(s) {
+  optChill.checked = Boolean(s.chillMode);
+  optHideNumbers.checked = Boolean(s.hideNumbers);
+  optReducedFx.checked = Boolean(s.reducedFx);
+  sound.setMuted(Boolean(s.muted));
+  btnMute.textContent = s.muted ? '🔇' : '🔊';
+  btnMute.setAttribute('aria-pressed', String(Boolean(s.muted)));
+  modePill.hidden = !s.chillMode;
+  btnTreeChill.textContent = s.chillMode ? '模式：轻松 Chill ✓' : '模式：标准';
+  btnTreeChill.classList.toggle('chill-on', Boolean(s.chillMode));
 }
 
 function handleResize() {
-  const w = window.innerWidth;
-  const h = window.innerHeight;
+  const w = Math.max(320, window.innerWidth);
+  const h = Math.max(320, window.innerHeight);
   renderer.resize(w, h);
   sim.resize(w, h);
+  renderer.render(sim);
 }
 
-// Dual-platform pointer handling (PC direct cursor, mobile finger +40px upward offset)
+function pauseForVisibility() {
+  saveGame();
+  if (sim.phase === 'arena' && sim.timerStarted && !sim.paused) {
+    sim.setPaused(true);
+    PlatformSDK.gameplayStop();
+    pauseOverlay.hidden = false;
+  }
+}
+
+function resumeFromPause() {
+  if (!sim.paused) return;
+  sim.setPaused(false);
+  pauseOverlay.hidden = true;
+  if (sim.timerStarted) PlatformSDK.gameplayStart();
+}
+
+// Visibility / Blur auto-pause + silent persistence on pagehide/beforeunload
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    pauseForVisibility();
+  }
+});
+window.addEventListener('blur', () => {
+  pauseForVisibility();
+});
+window.addEventListener('pagehide', saveGame);
+window.addEventListener('beforeunload', saveGame);
+
+// Fullscreen / Orientation DPR rebuild (prevents Safari/Chrome white screen or stretched canvas)
+window.addEventListener('resize', handleResize);
+document.addEventListener('fullscreenchange', () => setTimeout(handleResize, 40));
+document.addEventListener('webkitfullscreenchange', () => setTimeout(handleResize, 40));
+window.addEventListener('orientationchange', () => setTimeout(handleResize, 80));
+
+// Dual-platform pointer handling (Hover-to-Act on PC, +40px upward offset on Touch)
 function updatePointer(e) {
+  if (sim.paused) return;
   const rect = canvas.getBoundingClientRect();
   const isTouch = e.pointerType === 'touch';
   const x = e.clientX - rect.left;
@@ -156,39 +227,64 @@ canvas.addEventListener('pointermove', (e) => {
 
 canvas.addEventListener('pointerdown', (e) => {
   sound.unlock();
+  settingsPopover.hidden = true;
+  btnSettings.setAttribute('aria-expanded', 'false');
+  if (sim.paused) {
+    resumeFromPause();
+  }
   canvas.setPointerCapture?.(e.pointerId);
   sim.setCursorDown(true);
   updatePointer(e);
 });
 
-canvas.addEventListener('pointerup', () => {
-  sim.setCursorDown(false);
-});
-
-canvas.addEventListener('pointercancel', () => {
-  sim.setCursorDown(false);
-});
-
+canvas.addEventListener('pointerup', () => sim.setCursorDown(false));
+canvas.addEventListener('pointercancel', () => sim.setCursorDown(false));
 canvas.addEventListener('pointerleave', (e) => {
-  if (e.pointerType === 'mouse') {
-    sim.setCursorDown(false);
-  }
+  if (e.pointerType === 'mouse') sim.setCursorDown(false);
 });
 
-// HUD Actions
+// HUD Controls
 btnCashout.addEventListener('click', () => {
   sound.unlock();
+  settingsPopover.hidden = true;
   if (sim.phase === 'arena') {
     sim.endRun(true);
   }
 });
 
+btnSettings.addEventListener('click', (e) => {
+  e.stopPropagation();
+  sound.unlock();
+  const open = settingsPopover.hidden;
+  settingsPopover.hidden = !open;
+  btnSettings.setAttribute('aria-expanded', String(open));
+});
+
+document.addEventListener('click', (e) => {
+  if (!settingsPopover.hidden && !settingsPopover.contains(e.target) && e.target !== btnSettings) {
+    settingsPopover.hidden = true;
+    btnSettings.setAttribute('aria-expanded', 'false');
+  }
+});
+
+optChill.addEventListener('change', () => sim.setSetting('chillMode', optChill.checked));
+optHideNumbers.addEventListener('change', () => sim.setSetting('hideNumbers', optHideNumbers.checked));
+optReducedFx.addEventListener('change', () => sim.setSetting('reducedFx', optReducedFx.checked));
+
+btnTreeChill.addEventListener('click', () => {
+  sound.unlock();
+  sim.setSetting('chillMode', !sim.settings.chillMode);
+});
+
 btnMute.addEventListener('click', () => {
-  const nextMuted = !sound.muted;
-  sound.setMuted(nextMuted);
+  const nextMuted = !sim.settings.muted;
+  sim.setSetting('muted', nextMuted);
   if (!nextMuted) sound.unlock();
-  btnMute.textContent = nextMuted ? '🔇' : '🔊';
-  btnMute.setAttribute('aria-pressed', String(nextMuted));
+});
+
+btnResume.addEventListener('click', () => {
+  sound.unlock();
+  resumeFromPause();
 });
 
 btnOvertime.addEventListener('click', async () => {
@@ -202,9 +298,8 @@ btnOvertime.addEventListener('click', async () => {
   }
 });
 
-// Skill Tree UI
+// Skill Tree UI (4 High-Contrast Visual States)
 function openSkillTree() {
-  // Auto-select first affordable node if current selected is maxed or locked
   const firstAffordable = SKILL_NODES.find((n) => {
     const lv = sim.levels[n.id] || 0;
     return isSkillUnlocked(n.id, sim.levels) && lv < n.maxLevel && sim.shards >= getSkillCost(n.id, lv);
@@ -221,7 +316,6 @@ function closeSkillTreeAndPlay() {
 }
 
 function nodeToPct(pos) {
-  // Map [-1, 1] radial coordinates cleanly inside [11%, 89%]
   return {
     left: 50 + pos.x * 41,
     top: 50 + pos.y * 41,
@@ -240,7 +334,6 @@ function renderSkillTree(justBoughtId = null) {
   btnDoubleRun.hidden = !sim.canOfferDoubleRun();
   btnTrialLaser.hidden = (sim.levels.B4 || 0) > 0 || sim.trialLaserRuns > 0 || sim.runCount < 2;
 
-  // Draw SVG connecting edges
   const svgLines = [];
   for (const node of SKILL_NODES) {
     const to = nodeToPct(node.pos);
@@ -262,7 +355,6 @@ function renderSkillTree(justBoughtId = null) {
   }
   treeEdges.innerHTML = svgLines.join('');
 
-  // Render radial skill nodes
   treeNodes.innerHTML = '';
   for (const node of SKILL_NODES) {
     const lv = sim.levels[node.id] || 0;
@@ -281,32 +373,32 @@ function renderSkillTree(justBoughtId = null) {
     btn.style.top = `${pos.top}%`;
     btn.style.setProperty('--node-color', color);
 
-    if (!unlocked) btn.classList.add('locked');
-    if (lv > 0) btn.classList.add('owned');
-    if (maxed) btn.classList.add('maxed');
-    if (affordable) btn.classList.add('affordable');
+    // Explicit 4-state visual classing
+    if (!unlocked) btn.classList.add('state-locked');
+    else if (maxed) btn.classList.add('state-maxed');
+    else if (affordable) btn.classList.add('state-affordable');
+    else btn.classList.add('state-unlocked');
+
+    if (lv > 0 && !maxed) btn.classList.add('owned');
     if (node.id === selectedNodeId) btn.classList.add('selected');
     if (node.id === justBoughtId) btn.classList.add('just-bought');
+
+    const costText = maxed ? '★MAX' : !unlocked ? '🔒' : affordable ? `↑${formatNum(cost)}` : formatNum(cost);
 
     btn.innerHTML = `
       <span class="node-icon">${node.icon}</span>
       <span class="node-lv">${lv}/${node.maxLevel}</span>
-      <span class="node-cost">${maxed ? 'MAX' : unlocked ? formatNum(cost) : '🔒'}</span>
+      <span class="node-cost">${costText}</span>
       <span class="node-tag">${node.zhName}</span>
     `;
 
     btn.addEventListener('click', () => {
       sound.unlock();
-      if (selectedNodeId === node.id && affordable) {
+      selectedNodeId = node.id;
+      if (affordable) {
         sim.buySkill(node.id);
       } else {
-        selectedNodeId = node.id;
-        // Desktop quick-buy: if affordable and already hovered/clicked, buy directly when user clicks an affordable node!
-        if (affordable) {
-          sim.buySkill(node.id);
-        } else {
-          renderSkillTree();
-        }
+        renderSkillTree();
       }
     });
 
@@ -336,20 +428,34 @@ function updateInspector() {
   inspName.textContent = `${node.name} · ${node.zhName}`;
   inspLevel.textContent = `Lv.${lv} / ${node.maxLevel}`;
   inspDesc.textContent = node.desc(lv);
+  inspStatus.className = 'insp-status';
 
   if (maxed) {
-    inspNext.textContent = '已满级 MAX';
-    btnBuyNode.textContent = '已满级';
+    inspStatus.textContent = '★ 已满级';
+    inspStatus.classList.add('maxed');
+    inspNext.textContent = `当前效果：${node.currentText(lv)}（已达上限）`;
+    btnBuyNode.textContent = '★ 已满级';
     btnBuyNode.disabled = true;
   } else if (!unlocked) {
     const reqNames = node.prereqs.map((id) => SKILL_MAP[id].zhName).join(' + ');
+    inspStatus.textContent = '🔒 未解锁';
+    inspStatus.classList.add('locked');
     inspNext.textContent = `前置需求：先点亮 ${reqNames}`;
     btnBuyNode.textContent = '未解锁';
     btnBuyNode.disabled = true;
   } else {
-    inspNext.textContent = `下级：${node.nextEffect(lv)}`;
-    btnBuyNode.textContent = `升级 ◆ ${formatNum(cost)}`;
-    btnBuyNode.disabled = sim.shards < cost;
+    const shortfall = Math.max(0, cost - sim.shards);
+    inspNext.textContent = `当前：${node.currentText(lv)}  →  下级：${node.nextEffect(lv)}`;
+    if (shortfall === 0) {
+      inspStatus.textContent = '可立即升级';
+      btnBuyNode.textContent = `升级 ◆ ${formatNum(cost)}`;
+      btnBuyNode.disabled = false;
+    } else {
+      inspStatus.textContent = `还差 ${formatNum(shortfall)} ◆`;
+      inspStatus.classList.add('short');
+      btnBuyNode.textContent = `需要 ◆ ${formatNum(cost)}`;
+      btnBuyNode.disabled = true;
+    }
   }
 }
 
@@ -413,14 +519,25 @@ window.addEventListener('keydown', (e) => {
     e.preventDefault();
     sound.unlock();
     closeSkillTreeAndPlay();
+  } else if (e.code === 'Escape' && sim.paused) {
+    resumeFromPause();
   }
 });
 
 function updateHud() {
   hudTimer.textContent = `${sim.timeLeft.toFixed(1)}s`;
   timerBox.classList.toggle('urgent', sim.timerStarted && sim.timeLeft <= 5);
+  timerBox.classList.toggle('flash', sim.timerFlash > 0.15);
   hudRunShards.textContent = `+${formatNum(sim.runShards)}`;
   hudTotalShards.textContent = formatNum(sim.shards);
+
+  // Real-time in-run affordable upgrade indicator (bridges arena <-> skill tree!)
+  const affordableCount = sim.getAffordableCount();
+  hudUpgradeBadge.hidden = affordableCount <= 0;
+  btnCashout.classList.toggle('has-upgrades', affordableCount > 0);
+  if (affordableCount > 0) {
+    hudUpgradeBadge.textContent = `可升 ${affordableCount}`;
+  }
 
   const hasOd = sim.stats.overdriveLevel > 0;
   overdriveBox.hidden = !hasOd;
@@ -433,13 +550,13 @@ function updateHud() {
   }
 }
 
-// Expose safe debug/test hook for automated smoke tests
-window.__SHARD_PULSE__ = { sim, openSkillTree, closeSkillTreeAndPlay };
+window.__SHARD_PULSE__ = { sim, openSkillTree, closeSkillTreeAndPlay, pauseForVisibility, resumeFromPause };
 
 // Boot
+PlatformSDK.loadingStart();
+PlatformSDK.init().then(() => PlatformSDK.loadingStop());
 loadGame();
 handleResize();
-window.addEventListener('resize', handleResize);
 updateHud();
 
 let lastTs = performance.now();

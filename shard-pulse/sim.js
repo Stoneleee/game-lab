@@ -1,7 +1,15 @@
-// Pure simulation engine for SHARD PULSE (decoupled from DOM/Canvas for deterministic testing)
+// v2 Pure simulation engine for SHARD PULSE
+// - Full object pooling (particles, floating texts, shard pickups, chain arcs, shockwaves, pulse rings)
+// - Hard active shape cap (54) & per-frame Chain Arc budget (10) for locked 60fps
+// - Forced shard magnet failsafe (direct lerp lock-on at 1.05s, guaranteed credit at 1.45s)
+// - Strict viewport boundary clamping & NaN/stall velocity guards
+// - 0-5s onboarding state machine + Chill Mode + Schema v2 safe save/migration
+
 import {
+  SKILL_MAP,
   computeStats,
   createInitialLevels,
+  getAffordableNodes,
   getSkillCost,
   isAllMaxed,
   isSkillUnlocked,
@@ -51,20 +59,30 @@ export const SHAPE_SPECS = {
     radius: 25,
     color: '#FFD700',
     glow: 'rgba(255, 215, 0, 0.72)',
-    speed: 58,
+    speed: 56,
     ttl: 10.0,
     timeBonus: 3.0,
   },
 };
 
 export const DEMO_SHARD_GOAL = 10000;
-const MAX_PARTICLES = 320;
-const MAX_TEXTS = 90;
+export const MAX_SHAPES_HARD = 54;
+export const MAX_ARCS_PER_FRAME = 10;
+export const MAX_PARTICLES = 280;
+export const MAX_TEXTS = 72;
+export const MAX_PICKUPS = 140;
+export const MAX_ARCS = 36;
+export const MAX_SHOCKWAVES = 28;
+export const MAX_PULSE_RINGS = 20;
+
+const SAFE_TOP = 80;
+const SAFE_SIDE = 18;
+const SAFE_BOTTOM = 20;
 
 export class ShardPulseSim {
   constructor(opts = {}) {
-    this.width = opts.width || 960;
-    this.height = opts.height || 640;
+    this.width = Math.max(320, opts.width || 960);
+    this.height = Math.max(320, opts.height || 640);
     this.rng = opts.rng || Math.random;
     this.events = opts.events || {};
 
@@ -78,12 +96,24 @@ export class ShardPulseSim {
     this.demoCompleteShown = false;
     this.endlessMode = false;
 
+    // Persistent comfort & performance settings
+    this.settings = {
+      hideNumbers: false,
+      reducedFx: false,
+      chillMode: false,
+      muted: false,
+    };
+
     // Optional demo trial unit for next run
     this.trialLaserRuns = 0;
 
     // Active run state
     this.phase = 'arena'; // 'arena' | 'tree' | 'overtime_prompt'
+    this.paused = false;
+    this.onboarding = 'wait_move'; // 'wait_move' | 'first_hit' | 'done'
+    this.guideShapeId = null;
     this.timerStarted = false;
+    this.timerFlash = 0;
     this.timeLeft = 30;
     this.maxTime = 30;
     this.runShards = 0;
@@ -109,69 +139,148 @@ export class ShardPulseSim {
     this.shapes = [];
     this.orbs = [];
     this.lasers = [];
-    this.pickups = [];
-    this.arcs = [];
-    this.shockwaves = [];
-    this.pulseRings = [];
 
-    // Pre-allocated object pools (GC-friendly)
+    // Pre-allocated GC-free object pools
     this.particles = Array.from({ length: MAX_PARTICLES }, () => ({ active: false }));
     this.particleCursor = 0;
     this.texts = Array.from({ length: MAX_TEXTS }, () => ({ active: false }));
     this.textCursor = 0;
+    this.pickups = Array.from({ length: MAX_PICKUPS }, () => ({ active: false }));
+    this.arcs = Array.from({ length: MAX_ARCS }, () => ({ active: false }));
+    this.arcCursor = 0;
+    this.shockwaves = Array.from({ length: MAX_SHOCKWAVES }, () => ({ active: false }));
+    this.shockwaveCursor = 0;
+    this.pulseRings = Array.from({ length: MAX_PULSE_RINGS }, () => ({ active: false }));
+    this.pulseRingCursor = 0;
 
-    // Timers & screen juice
+    // Frame budget & timers
+    this.arcsThisFrame = 0;
     this.pulseCooldown = 0;
     this.spawnCooldown = 0;
-    this.goldenCooldown = 8;
+    this.goldenCooldown = 14;
     this.shake = 0;
     this.elapsed = 0;
 
-    this.stats = computeStats(this.levels, 0);
+    this.stats = computeStats(this.levels, { chillMode: this.settings.chillMode });
     this.startRun(true);
   }
 
+  setSetting(key, value) {
+    if (!(key in this.settings)) return;
+    this.settings[key] = Boolean(value);
+    if (key === 'chillMode') {
+      const prevMax = this.stats.runDuration;
+      this.stats = computeStats(this.levels, {
+        trialLaserCount: this.lasers.length > (this.levels.B4 || 0) ? 2 : 0,
+        chillMode: this.settings.chillMode,
+      });
+      if (!this.timerStarted && this.phase === 'arena') {
+        this.timeLeft = this.stats.runDuration;
+        this.maxTime = this.stats.runDuration;
+      } else if (this.phase === 'arena' && this.stats.runDuration > prevMax) {
+        this.timeLeft += this.stats.runDuration - prevMax;
+        this.maxTime = Math.max(this.maxTime, this.stats.runDuration);
+      }
+    }
+    this.events.onSettingsChange?.({ ...this.settings });
+  }
+
+  setPaused(paused) {
+    if (this.phase !== 'arena') {
+      this.paused = false;
+      return;
+    }
+    this.paused = Boolean(paused);
+  }
+
+  getAffordableCount() {
+    return getAffordableNodes(this.levels, this.shards).length;
+  }
+
   resize(width, height) {
-    this.width = Math.max(320, width);
-    this.height = Math.max(320, height);
+    this.width = Math.max(320, Math.floor(width));
+    this.height = Math.max(320, Math.floor(height));
     if (!this.cursor.active) {
       this.cursor.x = this.width * 0.5;
       this.cursor.y = this.height * 0.5;
+    } else {
+      this.cursor.x = this._clamp(this.cursor.x, 0, this.width);
+      this.cursor.y = this._clamp(this.cursor.y, 0, this.height);
     }
+    this._clampAllEntities();
     this._layoutLasers();
+  }
+
+  _clamp(v, min, max) {
+    if (!Number.isFinite(v)) return min;
+    return Math.max(min, Math.min(max, v));
+  }
+
+  _clampAllEntities() {
+    for (const s of this.shapes) {
+      s.x = this._clamp(s.x, SAFE_SIDE + s.radius, this.width - SAFE_SIDE - s.radius);
+      s.y = this._clamp(s.y, SAFE_TOP + s.radius, this.height - SAFE_BOTTOM - s.radius);
+    }
+    for (const orb of this.orbs) {
+      orb.x = this._clamp(orb.x, SAFE_SIDE + orb.radius, this.width - SAFE_SIDE - orb.radius);
+      orb.y = this._clamp(orb.y, SAFE_TOP + orb.radius, this.height - SAFE_BOTTOM - orb.radius);
+    }
+    for (const pk of this.pickups) {
+      if (!pk.active) continue;
+      pk.x = this._clamp(pk.x, SAFE_SIDE, this.width - SAFE_SIDE);
+      pk.y = this._clamp(pk.y, SAFE_TOP, this.height - SAFE_BOTTOM);
+    }
   }
 
   exportSave() {
     return {
-      v: 1,
-      shards: this.shards,
-      lifetimeShards: this.lifetimeShards,
+      v: 2,
+      shards: Math.floor(this.shards),
+      lifetimeShards: Math.floor(this.lifetimeShards),
       levels: { ...this.levels },
       runCount: this.runCount,
       bestRunShards: this.bestRunShards,
       recentRuns: this.recentRuns.slice(-8),
       demoCompleteShown: this.demoCompleteShown,
       endlessMode: this.endlessMode,
+      settings: { ...this.settings },
     };
   }
 
   importSave(data) {
     if (!data || typeof data !== 'object') return false;
-    this.shards = Math.max(0, Math.floor(Number(data.shards) || 0));
-    this.lifetimeShards = Math.max(this.shards, Math.floor(Number(data.lifetimeShards) || 0));
+    const safeInt = (val, fallback = 0) => {
+      const n = Number(val);
+      return Number.isFinite(n) && n >= 0 ? Math.floor(n) : fallback;
+    };
+
+    this.shards = safeInt(data.shards, 0);
+    this.lifetimeShards = Math.max(this.shards, safeInt(data.lifetimeShards, this.shards));
     const fresh = createInitialLevels();
     if (data.levels && typeof data.levels === 'object') {
       for (const k of Object.keys(fresh)) {
-        fresh[k] = Math.max(0, Math.floor(Number(data.levels[k]) || 0));
+        const cap = SKILL_MAP[k]?.maxLevel || 5;
+        fresh[k] = Math.min(cap, safeInt(data.levels[k], 0));
       }
     }
     this.levels = fresh;
-    this.runCount = Math.max(0, Math.floor(Number(data.runCount) || 0));
-    this.bestRunShards = Math.max(0, Math.floor(Number(data.bestRunShards) || 0));
-    this.recentRuns = Array.isArray(data.recentRuns) ? data.recentRuns.slice(-8) : [];
+    this.runCount = safeInt(data.runCount, 0);
+    this.bestRunShards = safeInt(data.bestRunShards, 0);
+    this.recentRuns = Array.isArray(data.recentRuns)
+      ? data.recentRuns.map((x) => safeInt(x, 0)).slice(-8)
+      : [];
     this.demoCompleteShown = Boolean(data.demoCompleteShown);
     this.endlessMode = Boolean(data.endlessMode);
-    this.stats = computeStats(this.levels, 0);
+
+    // Schema v2 settings with safe v1 fallback
+    if (data.settings && typeof data.settings === 'object') {
+      this.settings.hideNumbers = Boolean(data.settings.hideNumbers);
+      this.settings.reducedFx = Boolean(data.settings.reducedFx);
+      this.settings.chillMode = Boolean(data.settings.chillMode);
+      this.settings.muted = Boolean(data.settings.muted);
+    }
+
+    this.stats = computeStats(this.levels, { chillMode: this.settings.chillMode });
     this.startRun(this.runCount === 0);
     return true;
   }
@@ -186,7 +295,7 @@ export class ShardPulseSim {
     this.demoCompleteShown = false;
     this.endlessMode = false;
     this.trialLaserRuns = 0;
-    this.stats = computeStats(this.levels, 0);
+    this.stats = computeStats(this.levels, { chillMode: this.settings.chillMode });
     this.startRun(true);
   }
 
@@ -197,7 +306,10 @@ export class ShardPulseSim {
     if (!Number.isFinite(cost) || this.shards < cost) return false;
     this.shards -= cost;
     this.levels[id] = lv + 1;
-    this.stats = computeStats(this.levels, this.trialLaserRuns > 0 ? 2 : 0);
+    this.stats = computeStats(this.levels, {
+      trialLaserCount: this.trialLaserRuns > 0 ? 2 : 0,
+      chillMode: this.settings.chillMode,
+    });
     this.events.onUpgrade?.(id, lv + 1);
     this._checkDemoComplete();
     return true;
@@ -244,11 +356,15 @@ export class ShardPulseSim {
     const trialLasers = this.trialLaserRuns > 0 ? 2 : 0;
     if (this.trialLaserRuns > 0) this.trialLaserRuns--;
 
-    this.stats = computeStats(this.levels, trialLasers);
+    this.stats = computeStats(this.levels, {
+      trialLaserCount: trialLasers,
+      chillMode: this.settings.chillMode,
+    });
     this.phase = 'arena';
-    this.timerStarted = !isInitialZeroTutorial && this.runCount > 0 ? false : false;
-    // Per GDD: countdown starts ONLY after first damage is dealt!
+    this.paused = false;
     this.timerStarted = false;
+    this.timerFlash = 0;
+    this.onboarding = isInitialZeroTutorial || this.runCount === 0 ? 'wait_move' : 'done';
     this.timeLeft = this.stats.runDuration;
     this.maxTime = this.stats.runDuration;
     this.runShards = 0;
@@ -260,38 +376,49 @@ export class ShardPulseSim {
     this.overtimeUsedThisRun = false;
     this.lastRunDoubled = false;
     this.pulseCooldown = 0;
-    this.spawnCooldown = 0.25;
-    this.goldenCooldown = this.stats.goldenLevel > 0 ? Math.max(6, 14 - this.stats.goldenLevel * 2.5) : 999;
+    this.spawnCooldown = 0.2;
+    this.goldenCooldown = this.stats.goldenLevel > 0 ? this.stats.goldenCadence * 0.7 : 999;
 
     this.shapes = [];
-    this.pickups = [];
-    this.arcs = [];
-    this.shockwaves = [];
-    this.pulseRings = [];
     for (const p of this.particles) p.active = false;
     for (const t of this.texts) t.active = false;
+    for (const pk of this.pickups) pk.active = false;
+    for (const a of this.arcs) a.active = false;
+    for (const sw of this.shockwaves) sw.active = false;
+    for (const pr of this.pulseRings) pr.active = false;
 
-    // Spawn initial shapes: 12 Cyan Basic Cubes arranged cleanly around the center
-    const initialCount = isInitialZeroTutorial ? 12 : Math.min(this.stats.maxShapes, 12 + this.levels.E2 * 2);
+    // Spawn initial wave: 12 Cyan Basic Cubes arranged cleanly around the center
+    const initialCount = isInitialZeroTutorial ? 12 : Math.min(this.stats.maxShapes, 12 + (this.levels.E2 || 0) * 3);
     const cx = this.width * 0.5;
     const cy = this.height * 0.5;
-    const ringR = Math.min(this.width, this.height) * 0.31;
+    const ringR = Math.min(this.width, this.height) * 0.28;
+    let closestId = null;
+    let closestDist = Infinity;
+
     for (let i = 0; i < initialCount; i++) {
-      const ang = (Math.PI * 2 * i) / initialCount + (this.rng() - 0.5) * 0.28;
-      const dist = ringR * (0.58 + this.rng() * 0.52);
-      const sx = Math.max(48, Math.min(this.width - 48, cx + Math.cos(ang) * dist));
-      const sy = Math.max(88, Math.min(this.height - 48, cy + Math.sin(ang) * dist));
+      const ang = (Math.PI * 2 * i) / initialCount + (this.rng() - 0.5) * 0.22;
+      const dist = ringR * (0.62 + this.rng() * 0.45);
+      const sx = this._clamp(cx + Math.cos(ang) * dist, 52, this.width - 52);
+      const sy = this._clamp(cy + Math.sin(ang) * dist, 96, this.height - 52);
       const type = isInitialZeroTutorial ? 'cube' : this._pickSpawnType(true);
-      this._spawnShape(type, sx, sy);
+      const sh = this._spawnShape(type, sx, sy);
+      if (sh) {
+        const d = Math.hypot(sh.x - cx, sh.y - cy);
+        if (d < closestDist) {
+          closestDist = d;
+          closestId = sh.id;
+        }
+      }
     }
+    this.guideShapeId = closestId;
 
     // Spawn Auto Orbs
     this.orbs = [];
     for (let i = 0; i < this.stats.orbCount; i++) {
       const ang = (Math.PI * 2 * i) / Math.max(1, this.stats.orbCount) + 0.55;
       this.orbs.push({
-        x: cx + Math.cos(ang) * 40,
-        y: cy + Math.sin(ang) * 40,
+        x: this._clamp(cx + Math.cos(ang) * 44, SAFE_SIDE + 12, this.width - SAFE_SIDE - 12),
+        y: this._clamp(cy + Math.sin(ang) * 44, SAFE_TOP + 12, this.height - SAFE_BOTTOM - 12),
         vx: Math.cos(ang) * this.stats.orbSpeed,
         vy: Math.sin(ang) * this.stats.orbSpeed,
         radius: 9,
@@ -300,7 +427,7 @@ export class ShardPulseSim {
       });
     }
 
-    // Spawn Laser Turrets
+    // Spawn Laser Turrets with focus-ramp tracking
     this.lasers = [];
     for (let i = 0; i < this.stats.laserCount; i++) {
       this.lasers.push({
@@ -308,6 +435,7 @@ export class ShardPulseSim {
         y: cy,
         angle: -Math.PI / 2,
         targetId: null,
+        lockTime: 0,
         beamTo: null,
         tickAcc: 0,
       });
@@ -334,8 +462,8 @@ export class ShardPulseSim {
   }
 
   setCursor(x, y, active = true) {
-    this.cursor.x = Math.max(0, Math.min(this.width, x));
-    this.cursor.y = Math.max(0, Math.min(this.height, y));
+    this.cursor.x = this._clamp(x, 0, this.width);
+    this.cursor.y = this._clamp(y, 0, this.height);
     this.cursor.active = active;
   }
 
@@ -345,12 +473,15 @@ export class ShardPulseSim {
 
   endRun(early = false) {
     if (this.phase !== 'arena' && this.phase !== 'overtime_prompt') return;
+    this.paused = false;
 
-    // Auto-collect any shards still flying in the arena so nothing is lost
-    for (const pk of this.pickups) {
+    // Auto-collect every active shard pickup so zero shards are ever lost
+    for (let i = 0; i < MAX_PICKUPS; i++) {
+      const pk = this.pickups[i];
+      if (!pk.active) continue;
       this._creditShard(pk.value, pk.x, pk.y, true);
+      pk.active = false;
     }
-    this.pickups = [];
 
     this.runCount++;
     const isNewBest = this.runShards > this.bestRunShards && this.runShards > 0;
@@ -384,13 +515,9 @@ export class ShardPulseSim {
 
   _pickSpawnType(initialWave = false) {
     const r = this.rng();
-    const sLv = this.stats.splitterLevel;
     const hasMeta = (this.levels.C0 || 0) >= 1;
-
-    // Splitter probability scales with E3
-    const splitterProb = sLv > 0 ? 0.14 + (sLv - 1) * 0.08 : 0;
-    // Armored Hex appears once player has at least some progress (or 10% after initial wave)
-    const hexProb = hasMeta ? 0.22 : initialWave ? 0 : 0.1;
+    const splitterProb = this.stats.splitterProb;
+    const hexProb = (hasMeta ? 0.22 : initialWave ? 0 : 0.08) + this.stats.eliteHexBonus;
 
     if (r < splitterProb) return 'splitter';
     if (r < splitterProb + hexProb) return 'hex';
@@ -398,14 +525,27 @@ export class ShardPulseSim {
   }
 
   _spawnShape(type, x, y, vxOverride, vyOverride) {
+    if (this.shapes.length >= MAX_SHAPES_HARD) return null;
     const spec = SHAPE_SPECS[type];
-    const pad = spec.radius + 18;
+    const padX = SAFE_SIDE + spec.radius;
+    const padTop = SAFE_TOP + spec.radius;
+    const padBot = SAFE_BOTTOM + spec.radius;
+
     const sx =
-      x !== undefined ? x : pad + this.rng() * Math.max(40, this.width - pad * 2);
+      x !== undefined
+        ? this._clamp(x, padX, this.width - padX)
+        : padX + this.rng() * Math.max(40, this.width - padX * 2);
     const sy =
-      y !== undefined ? y : 82 + pad + this.rng() * Math.max(40, this.height - 82 - pad * 2);
+      y !== undefined
+        ? this._clamp(y, padTop, this.height - padBot)
+        : padTop + this.rng() * Math.max(40, this.height - padTop - padBot);
+
     const ang = this.rng() * Math.PI * 2;
-    const spd = spec.speed * (0.75 + this.rng() * 0.5);
+    const spd = spec.speed * (0.78 + this.rng() * 0.44);
+    const maxHp = Math.max(1, Math.round(spec.hp * this.stats.enemyHpMult));
+    const ttl = type === 'prism' ? this.stats.prismTtl : Infinity;
+    const drop = type === 'mini' ? this.stats.miniDrop : spec.drop;
+
     const shape = {
       id: this.nextId++,
       type,
@@ -414,25 +554,26 @@ export class ShardPulseSim {
       vx: vxOverride !== undefined ? vxOverride : Math.cos(ang) * spd,
       vy: vyOverride !== undefined ? vyOverride : Math.sin(ang) * spd,
       radius: spec.radius,
-      hp: spec.hp,
-      maxHp: spec.hp,
-      drop: spec.drop,
+      hp: maxHp,
+      maxHp,
+      drop,
       color: spec.color,
       glow: spec.glow,
       rot: this.rng() * Math.PI * 2,
       rotSpeed: (this.rng() - 0.5) * (type === 'prism' ? 3.2 : 1.3),
       hitFlash: 0,
-      scalePop: 0.25, // pops in smoothly
-      ttl: spec.ttl || Infinity,
-      maxTtl: spec.ttl || Infinity,
+      scalePop: 0.25,
+      ttl,
+      maxTtl: ttl,
     };
     this.shapes.push(shape);
     return shape;
   }
 
   _emitParticle(x, y, vx, vy, color, size, life, shape = 'square') {
-    const p = this.particles[this.particleCursor];
-    this.particleCursor = (this.particleCursor + 1) % MAX_PARTICLES;
+    const cap = this.settings.reducedFx ? 70 : MAX_PARTICLES;
+    const p = this.particles[this.particleCursor % cap];
+    this.particleCursor = (this.particleCursor + 1) % cap;
     p.active = true;
     p.x = x;
     p.y = y;
@@ -443,54 +584,107 @@ export class ShardPulseSim {
     p.life = life;
     p.maxLife = life;
     p.rot = this.rng() * Math.PI * 2;
-    p.vrot = (this.rng() - 0.5) * 12;
+    p.vrot = (this.rng() - 0.5) * 10;
     p.shape = shape;
   }
 
   _emitBurst(x, y, color, count = 10, speed = 170) {
-    for (let i = 0; i < count; i++) {
+    const n = this.settings.reducedFx ? Math.max(2, Math.ceil(count * 0.28)) : count;
+    for (let i = 0; i < n; i++) {
       const ang = this.rng() * Math.PI * 2;
-      const spd = speed * (0.35 + this.rng() * 0.9);
+      const spd = speed * (0.35 + this.rng() * 0.85);
       this._emitParticle(
         x,
         y,
         Math.cos(ang) * spd,
         Math.sin(ang) * spd,
         color,
-        3 + this.rng() * 4.5,
-        0.26 + this.rng() * 0.28,
+        3 + this.rng() * 4.2,
+        0.24 + this.rng() * 0.26,
         i % 3 === 0 ? 'tri' : 'square'
       );
     }
   }
 
-  _emitText(x, y, text, color, scale = 1, vy = -54) {
+  _emitText(x, y, text, color, scale = 1, vy = -54, isDamage = false) {
+    if (isDamage && this.settings.hideNumbers) return;
     const t = this.texts[this.textCursor];
     this.textCursor = (this.textCursor + 1) % MAX_TEXTS;
     t.active = true;
-    t.x = x + (this.rng() - 0.5) * 12;
-    t.y = y;
+    t.x = this._clamp(x + (this.rng() - 0.5) * 12, 24, this.width - 24);
+    t.y = this._clamp(y, SAFE_TOP, this.height - 20);
     t.vy = vy;
     t.text = text;
     t.color = color;
     t.scale = scale;
-    t.life = 0.65;
-    t.maxLife = 0.65;
+    t.life = 0.62;
+    t.maxLife = 0.62;
+  }
+
+  _emitArc(x1, y1, x2, y2) {
+    const a = this.arcs[this.arcCursor];
+    this.arcCursor = (this.arcCursor + 1) % MAX_ARCS;
+    a.active = true;
+    a.x1 = x1;
+    a.y1 = y1;
+    a.x2 = x2;
+    a.y2 = y2;
+    a.life = 0.2;
+    a.maxLife = 0.2;
+  }
+
+  _emitShockwave(x, y, maxR, color = '#FF9F1C') {
+    const sw = this.shockwaves[this.shockwaveCursor];
+    this.shockwaveCursor = (this.shockwaveCursor + 1) % MAX_SHOCKWAVES;
+    sw.active = true;
+    sw.x = x;
+    sw.y = y;
+    sw.r = 10;
+    sw.maxR = maxR;
+    sw.life = 0.22;
+    sw.maxLife = 0.22;
+    sw.color = color;
+  }
+
+  _emitPulseRing(x, y, maxR, overdrive) {
+    const pr = this.pulseRings[this.pulseRingCursor];
+    this.pulseRingCursor = (this.pulseRingCursor + 1) % MAX_PULSE_RINGS;
+    pr.active = true;
+    pr.x = x;
+    pr.y = y;
+    pr.r = maxR * 0.35;
+    pr.maxR = maxR;
+    pr.life = 0.2;
+    pr.maxLife = 0.2;
+    pr.overdrive = overdrive;
   }
 
   _spawnShardPickup(x, y, value, color = '#22E5FF') {
+    // Find free slot in pickup pool
+    let slot = null;
+    for (let i = 0; i < MAX_PICKUPS; i++) {
+      if (!this.pickups[i].active) {
+        slot = this.pickups[i];
+        break;
+      }
+    }
+    if (!slot) {
+      // Pool saturated during late-game explosion: credit immediately so zero shards lost & 60fps stays locked!
+      this._creditShard(value, x, y, true);
+      return;
+    }
+
     const ang = this.rng() * Math.PI * 2;
-    const spd = 75 + this.rng() * 90;
-    this.pickups.push({
-      x,
-      y,
-      vx: Math.cos(ang) * spd,
-      vy: Math.sin(ang) * spd,
-      value,
-      color,
-      age: 0,
-      radius: value >= 10 ? 7 : 5,
-    });
+    const spd = 72 + this.rng() * 82;
+    slot.active = true;
+    slot.x = this._clamp(x, SAFE_SIDE, this.width - SAFE_SIDE);
+    slot.y = this._clamp(y, SAFE_TOP, this.height - SAFE_BOTTOM);
+    slot.vx = Math.cos(ang) * spd;
+    slot.vy = Math.sin(ang) * spd;
+    slot.value = value;
+    slot.color = color;
+    slot.age = 0;
+    slot.radius = value >= 10 ? 7 : 5;
   }
 
   _creditShard(amount, x, y, silent = false) {
@@ -498,10 +692,18 @@ export class ShardPulseSim {
     this.shards += val;
     this.lifetimeShards += val;
     this.runShards += val;
-    if (!silent) {
-      this.events.onShard?.(val);
-      this._emitText(x, y - 8, `+${val}`, '#7CF8FF', 0.92, -44);
+    if (this.onboarding === 'first_hit') {
+      this.onboarding = 'done';
     }
+    if (!silent) {
+      this.events.onShard?.(val, this.combo);
+      this._emitText(x, y - 8, `+${val}`, '#7CF8FF', 0.9, -42, false);
+    }
+  }
+
+  _addShake(amount) {
+    if (this.settings.reducedFx) return;
+    this.shake = Math.min(11, this.shake + amount);
   }
 
   _damageShape(shape, rawAmount, opts = {}) {
@@ -509,6 +711,8 @@ export class ShardPulseSim {
 
     if (!this.timerStarted) {
       this.timerStarted = true;
+      this.timerFlash = 1.0;
+      if (this.onboarding === 'wait_move') this.onboarding = 'first_hit';
       this.events.onFirstDamage?.();
     }
 
@@ -520,28 +724,28 @@ export class ShardPulseSim {
     }
 
     shape.hp -= dmg;
-    shape.hitFlash = 0.12;
+    shape.hitFlash = 0.11;
     this.events.onHit?.(isCrit);
 
     if (isCrit) {
-      this.shake = Math.min(12, this.shake + 4.5);
-      this._emitText(shape.x, shape.y - shape.radius, `${Math.round(dmg)}!`, '#FFE44D', 1.38, -76);
-      this._emitBurst(shape.x, shape.y, '#FFE44D', 7, 190);
+      this._addShake(4.0);
+      this._emitText(shape.x, shape.y - shape.radius, `${Math.round(dmg)}!`, '#FFE44D', 1.36, -74, true);
+      this._emitBurst(shape.x, shape.y, '#FFE44D', 6, 180);
     } else if (!opts.quietText) {
-      this._emitText(shape.x, shape.y - shape.radius * 0.7, `${Math.round(dmg)}`, '#E8F6FF', 0.88, -46);
+      this._emitText(shape.x, shape.y - shape.radius * 0.7, `${Math.round(dmg)}`, '#E8F6FF', 0.86, -44, true);
     }
 
     if (shape.hp <= 0) {
-      this._killShape(shape, opts.source || 'pulse');
+      this._killShape(shape, opts.source || 'pulse', opts.chainDepth || 0);
       return true;
     }
     return false;
   }
 
-  _killShape(shape, source) {
+  _killShape(shape, source, chainDepth = 0) {
     this.runKills++;
     this.combo++;
-    this.comboTimer = 1.65;
+    this.comboTimer = this.stats.comboWindow;
 
     // Overdrive charge
     if (this.stats.overdriveLevel > 0 && this.overdriveTimer <= 0) {
@@ -549,8 +753,8 @@ export class ShardPulseSim {
       if (this.overdriveCharge >= this.stats.overdriveKills) {
         this.overdriveCharge = 0;
         this.overdriveTimer = this.stats.overdriveDuration;
-        this.shake = Math.min(14, this.shake + 8);
-        this._emitText(this.width * 0.5, this.height * 0.32, 'OVERDRIVE ×2!', '#FFD700', 1.6, -34);
+        this._addShake(7);
+        this._emitText(this.width * 0.5, this.height * 0.3, 'OVERDRIVE ×2!', '#FFD700', 1.55, -32, false);
         this.events.onOverdrive?.();
       }
     }
@@ -560,18 +764,18 @@ export class ShardPulseSim {
       shape.x,
       shape.y,
       shape.color,
-      shape.type === 'prism' ? 28 : shape.type === 'hex' ? 18 : 11,
-      shape.type === 'prism' ? 280 : 185
+      shape.type === 'prism' ? 24 : shape.type === 'hex' ? 16 : 10,
+      shape.type === 'prism' ? 260 : 175
     );
-    this.shake = Math.min(12, this.shake + (shape.type === 'prism' ? 8 : shape.type === 'hex' ? 3.5 : 1.5));
+    this._addShake(shape.type === 'prism' ? 7 : shape.type === 'hex' ? 3 : 1.3);
 
-    // Calculate shard drop value
+    // Multiplicative shard drop calculation (+50% during Overdrive!)
     let totalDrop = shape.drop * this.stats.shardValueMult;
-    if (shape.type === 'prism' && this.stats.goldenLevel > 1) {
-      totalDrop *= 1 + (this.stats.goldenLevel - 1) * 0.3;
-    }
+    if (this.overdriveTimer > 0) totalDrop *= 1.5;
+    if (shape.type === 'prism') totalDrop *= this.stats.goldenDropMult;
+
     const roundedDrop = Math.max(1, Math.round(totalDrop));
-    const chunks = shape.type === 'prism' ? 7 : shape.type === 'hex' ? 3 : 1;
+    const chunks = shape.type === 'prism' ? 6 : shape.type === 'hex' ? 3 : 1;
     const perChunk = Math.max(1, Math.floor(roundedDrop / chunks));
     let rem = roundedDrop - perChunk * chunks;
     for (let i = 0; i < chunks; i++) {
@@ -584,52 +788,62 @@ export class ShardPulseSim {
     if (shape.type === 'splitter') {
       for (let i = 0; i < 3; i++) {
         const ang = (Math.PI * 2 * i) / 3 + this.rng() * 0.4;
-        const dist = 16;
-        this._spawnShape(
+        const spawned = this._spawnShape(
           'mini',
-          shape.x + Math.cos(ang) * dist,
-          shape.y + Math.sin(ang) * dist,
+          shape.x + Math.cos(ang) * 16,
+          shape.y + Math.sin(ang) * 16,
           Math.cos(ang) * 95,
           Math.sin(ang) * 95
         );
+        if (!spawned) {
+          // Shape cap reached: convert overflow mini-tri directly into bonus shards so player never loses value!
+          const overflowVal = Math.max(1, Math.round(this.stats.miniDrop * this.stats.shardValueMult));
+          this._spawnShardPickup(shape.x, shape.y, overflowVal, '#FF6CB8');
+        }
       }
     } else if (shape.type === 'prism') {
-      const bonus = SHAPE_SPECS.prism.timeBonus;
-      this.timeLeft = Math.min(this.maxTime + 15, this.timeLeft + bonus);
-      this._emitText(shape.x, shape.y - 26, `+${bonus}s TIME!`, '#FFD700', 1.4, -65);
+      const bonus = this.stats.goldenTimeBonus;
+      this.timeLeft = Math.min(this.maxTime + 18, this.timeLeft + bonus);
+      this.timerFlash = 1.0;
+      this._emitText(shape.x, shape.y - 26, `+${bonus}s TIME!`, '#FFD700', 1.38, -62, false);
     }
 
-    // Chain Arc (A4) on kill (avoid infinite recursion by checking source !== 'arc')
-    if (this.stats.chainTargets > 0 && source !== 'arc') {
-      this._triggerChainArc(shape);
+    // Chain Arc (A4) with per-frame budget & depth <= 2 (allows thrilling secondary bounce without frame spikes!)
+    if (
+      this.stats.chainTargets > 0 &&
+      chainDepth < 2 &&
+      this.arcsThisFrame < MAX_ARCS_PER_FRAME
+    ) {
+      this._triggerChainArc(shape, chainDepth);
     }
   }
 
-  _triggerChainArc(originShape) {
+  _triggerChainArc(originShape, chainDepth) {
+    const maxJumps = chainDepth === 0 ? this.stats.chainTargets : Math.min(2, this.stats.chainTargets);
+    const remainingBudget = MAX_ARCS_PER_FRAME - this.arcsThisFrame;
+    const count = Math.min(maxJumps, remainingBudget);
+    if (count <= 0) return;
+
     const candidates = this.shapes
       .filter((s) => s.id !== originShape.id && s.hp > 0)
       .map((s) => ({
         shape: s,
         distSq: (s.x - originShape.x) ** 2 + (s.y - originShape.y) ** 2,
       }))
-      .filter((c) => c.distSq <= 250 * 250)
+      .filter((c) => c.distSq <= 270 * 270)
       .sort((a, b) => a.distSq - b.distSq)
-      .slice(0, this.stats.chainTargets);
+      .slice(0, count);
 
     if (candidates.length > 0) {
       this.events.onArc?.();
+      const dmg = this.stats.chainDamage * (chainDepth === 0 ? 1.0 : 0.72);
       for (const c of candidates) {
-        this.arcs.push({
-          x1: originShape.x,
-          y1: originShape.y,
-          x2: c.shape.x,
-          y2: c.shape.y,
-          life: 0.22,
-          maxLife: 0.22,
-        });
-        this._damageShape(c.shape, this.stats.chainDamage, {
+        this.arcsThisFrame++;
+        this._emitArc(originShape.x, originShape.y, c.shape.x, c.shape.y);
+        this._damageShape(c.shape, dmg, {
           canCrit: true,
           source: 'arc',
+          chainDepth: chainDepth + 1,
         });
       }
     }
@@ -637,13 +851,12 @@ export class ShardPulseSim {
 
   step(rawDt) {
     const dt = Math.min(0.05, Math.max(0, rawDt));
-    this.elapsed += dt;
+    this.arcsThisFrame = 0;
 
-    if (this.phase === 'tree') return;
-    if (this.phase === 'overtime_prompt') {
-      // Visual slow-mo linger while prompt is up (2.2s auto-dismiss handled in main.js)
-      return;
-    }
+    if (this.phase !== 'arena' || this.paused) return;
+
+    this.elapsed += dt;
+    if (this.timerFlash > 0) this.timerFlash = Math.max(0, this.timerFlash - dt * 2.2);
 
     const odMult = this.overdriveTimer > 0 ? 2.0 : 1.0;
     if (this.overdriveTimer > 0) {
@@ -655,11 +868,10 @@ export class ShardPulseSim {
     }
     this.shake = Math.max(0, this.shake - dt * 28);
 
-    // Countdown (only after first damage!)
+    // Countdown (only starts after first hit!)
     if (this.timerStarted) {
       this.timeLeft = Math.max(0, this.timeLeft - dt);
       if (this.timeLeft <= 0) {
-        // Check if eligible for lightweight +15s OVERDRIVE prompt (every 3 runs when overdrive was active or runCount >= 2)
         if (
           !this.overtimeUsedThisRun &&
           this.runCount >= 2 &&
@@ -675,33 +887,40 @@ export class ShardPulseSim {
       }
     }
 
-    // 1. Spawn shapes (only replenish after timer starts, or keep arena lively)
+    // 1. Spawn shapes within hard performance cap
     if (this.timerStarted) {
       this.spawnCooldown -= dt;
       const nonMiniCount = this.shapes.filter((s) => s.type !== 'mini').length;
-      if (this.spawnCooldown <= 0 && nonMiniCount < this.stats.maxShapes) {
+      if (
+        this.spawnCooldown <= 0 &&
+        nonMiniCount < this.stats.maxShapes &&
+        this.shapes.length < MAX_SHAPES_HARD
+      ) {
         this._spawnShape(this._pickSpawnType(false));
         this.spawnCooldown = this.stats.spawnInterval;
       }
 
-      // Golden Prism timed spawns when E4 unlocked
       if (this.stats.goldenLevel > 0) {
         this.goldenCooldown -= dt;
         const hasPrism = this.shapes.some((s) => s.type === 'prism');
-        if (this.goldenCooldown <= 0 && !hasPrism) {
+        if (this.goldenCooldown <= 0 && !hasPrism && this.shapes.length < MAX_SHAPES_HARD) {
           this._spawnShape('prism');
-          this.goldenCooldown = Math.max(7.5, 16 - this.stats.goldenLevel * 2.8);
-          this._emitText(this.width * 0.5, 108, '✦ GOLDEN PRISM! ✦', '#FFD700', 1.25, -20);
+          this.goldenCooldown = this.stats.goldenCadence;
+          this._emitText(this.width * 0.5, 112, '✦ GOLDEN PRISM! ✦', '#FFD700', 1.25, -18, false);
         }
       }
     }
 
-    // 2. Update shapes movement & TTL
+    // 2. Update shapes & strict viewport boundary clamping
     for (let i = this.shapes.length - 1; i >= 0; i--) {
       const s = this.shapes[i];
       if (s.hp <= 0) {
         this.shapes.splice(i, 1);
         continue;
+      }
+      if (!Number.isFinite(s.vx) || !Number.isFinite(s.vy)) {
+        s.vx = 20;
+        s.vy = 20;
       }
       s.x += s.vx * dt;
       s.y += s.vy * dt;
@@ -709,25 +928,26 @@ export class ShardPulseSim {
       s.hitFlash = Math.max(0, s.hitFlash - dt);
       if (s.scalePop < 1) s.scalePop = Math.min(1, s.scalePop + dt * 5.2);
 
-      // Gentle arena bounce
-      const topPad = 76 + s.radius;
-      const sidePad = 14 + s.radius;
-      if (s.x < sidePad) {
-        s.x = sidePad;
+      const minX = SAFE_SIDE + s.radius;
+      const maxX = this.width - SAFE_SIDE - s.radius;
+      const minY = SAFE_TOP + s.radius;
+      const maxY = this.height - SAFE_BOTTOM - s.radius;
+
+      if (s.x < minX) {
+        s.x = minX;
         s.vx = Math.abs(s.vx);
-      } else if (s.x > this.width - sidePad) {
-        s.x = this.width - sidePad;
+      } else if (s.x > maxX) {
+        s.x = maxX;
         s.vx = -Math.abs(s.vx);
       }
-      if (s.y < topPad) {
-        s.y = topPad;
+      if (s.y < minY) {
+        s.y = minY;
         s.vy = Math.abs(s.vy);
-      } else if (s.y > this.height - sidePad) {
-        s.y = this.height - sidePad;
+      } else if (s.y > maxY) {
+        s.y = maxY;
         s.vy = -Math.abs(s.vy);
       }
 
-      // Golden prism escape timer
       if (Number.isFinite(s.ttl)) {
         s.ttl -= dt;
         if (s.ttl <= 0) {
@@ -737,8 +957,8 @@ export class ShardPulseSim {
       }
     }
 
-    // 3. Cursor Pulse Ring attack
-    const holdBoost = this.cursor.down ? 1.12 : 1.0;
+    // 3. Hover-to-Act Cursor Pulse Ring
+    const holdBoost = this.cursor.down ? 1.1 : 1.0;
     this.pulseCooldown -= dt * odMult * holdBoost;
     if (this.cursor.active && this.pulseCooldown <= 0) {
       const r = this.stats.pulseRadius;
@@ -760,60 +980,62 @@ export class ShardPulseSim {
       if (hitAny) {
         this.pulseCooldown = 1 / this.stats.pulseTickRate;
         this.events.onPulseTick?.(this.overdriveTimer > 0);
-        this.pulseRings.push({
-          x: this.cursor.x,
-          y: this.cursor.y,
-          r: r * 0.35,
-          maxR: r * 1.12,
-          life: 0.22,
-          maxLife: 0.22,
-          overdrive: this.overdriveTimer > 0,
-        });
+        this._emitPulseRing(this.cursor.x, this.cursor.y, r * 1.1, this.overdriveTimer > 0);
       } else {
         this.pulseCooldown = 0.04;
       }
     }
 
-    // 4. Auto Orbs physics & collisions (active as soon as run starts or timer starts)
-    if (this.timerStarted || this.orbs.length > 0) {
-      const orbStepMult = this.timerStarted ? odMult : 0.35;
+    // 4. Auto Orbs with strict boundary & velocity invariants
+    if (this.orbs.length > 0) {
+      const orbStepMult = this.timerStarted ? odMult : 0.32;
+      const targetSpd = this.stats.orbSpeed * orbStepMult;
       for (const orb of this.orbs) {
-        // Decay per-shape hit grace so piercing orbs don't hit the exact same shape 60x/sec
         for (const [sid, t] of orb.hitGrace.entries()) {
           if (t - dt <= 0) orb.hitGrace.delete(sid);
           else orb.hitGrace.set(sid, t - dt);
         }
 
-        const speedScale = (this.stats.orbSpeed * orbStepMult) / Math.hypot(orb.vx || 1, orb.vy || 1);
-        orb.vx *= speedScale;
-        orb.vy *= speedScale;
+        let curSpd = Math.hypot(orb.vx, orb.vy);
+        if (!Number.isFinite(curSpd) || curSpd < 1) {
+          orb.vx = targetSpd * 0.7;
+          orb.vy = targetSpd * 0.7;
+          curSpd = targetSpd;
+        }
+        orb.vx = (orb.vx / curSpd) * targetSpd;
+        orb.vy = (orb.vy / curSpd) * targetSpd;
 
         orb.x += orb.vx * dt;
         orb.y += orb.vy * dt;
 
-        // Trail
-        orb.trail.push({ x: orb.x, y: orb.y });
-        while (orb.trail.length > this.stats.orbTrailLen) orb.trail.shift();
+        // Keep velocity never nearly axis-aligned so orb never gets trapped bouncing horizontally
+        if (Math.abs(orb.vx) < targetSpd * 0.14) orb.vx = Math.sign(orb.vx || 1) * targetSpd * 0.25;
+        if (Math.abs(orb.vy) < targetSpd * 0.14) orb.vy = Math.sign(orb.vy || 1) * targetSpd * 0.25;
 
-        // Wall bounces
-        const minY = 76 + orb.radius;
-        const pad = 10 + orb.radius;
-        if (orb.x < pad) {
-          orb.x = pad;
+        const minX = SAFE_SIDE + orb.radius;
+        const maxX = this.width - SAFE_SIDE - orb.radius;
+        const minY = SAFE_TOP + orb.radius;
+        const maxY = this.height - SAFE_BOTTOM - orb.radius;
+
+        if (orb.x < minX) {
+          orb.x = minX;
           orb.vx = Math.abs(orb.vx);
-        } else if (orb.x > this.width - pad) {
-          orb.x = this.width - pad;
+        } else if (orb.x > maxX) {
+          orb.x = maxX;
           orb.vx = -Math.abs(orb.vx);
         }
         if (orb.y < minY) {
           orb.y = minY;
           orb.vy = Math.abs(orb.vy);
-        } else if (orb.y > this.height - pad) {
-          orb.y = this.height - pad;
+        } else if (orb.y > maxY) {
+          orb.y = maxY;
           orb.vy = -Math.abs(orb.vy);
         }
 
-        // Only deal orb damage once player has touched the arena (timerStarted) so Run 2+ still respects 0s pause until move
+        const maxTrail = this.settings.reducedFx ? 4 : this.stats.orbTrailLen;
+        orb.trail.push({ x: orb.x, y: orb.y });
+        while (orb.trail.length > maxTrail) orb.trail.shift();
+
         if (!this.timerStarted) continue;
 
         const snapshot = this.shapes.slice();
@@ -823,7 +1045,8 @@ export class ShardPulseSim {
           const dy = orb.y - s.y;
           const lim = orb.radius + s.radius;
           if (dx * dx + dy * dy <= lim * lim) {
-            const willPierce = this.stats.pierceLevel > 0 && s.hp <= this.stats.orbDamage * 1.15;
+            const willPierce =
+              this.stats.pierceLevel > 0 && s.hp <= this.stats.orbDamage * this.stats.pierceFactor;
             orb.hitGrace.set(s.id, 0.14);
 
             this._damageShape(s, this.stats.orbDamage, {
@@ -831,19 +1054,10 @@ export class ShardPulseSim {
               source: 'orb',
             });
 
-            // Shockwave AOE if Piercing Orbs (B3) unlocked
             if (this.stats.pierceLevel > 0) {
               const swR = this.stats.shockwaveRadius;
-              this.shockwaves.push({
-                x: orb.x,
-                y: orb.y,
-                r: 10,
-                maxR: swR,
-                life: 0.24,
-                maxLife: 0.24,
-                color: '#FF9F1C',
-              });
-              const splashDmg = this.stats.orbDamage * (0.45 + this.stats.pierceLevel * 0.15);
+              this._emitShockwave(orb.x, orb.y, swR, '#FF9F1C');
+              const splashDmg = this.stats.orbDamage * this.stats.shockwaveRatio;
               for (const other of this.shapes.slice()) {
                 if (other.id === s.id || other.hp <= 0) continue;
                 const ox = other.x - orb.x;
@@ -859,7 +1073,6 @@ export class ShardPulseSim {
             }
 
             if (!willPierce) {
-              // Elastic reflection away from shape center
               const dist = Math.hypot(dx, dy) || 1;
               const nx = dx / dist;
               const ny = dy / dist;
@@ -868,8 +1081,8 @@ export class ShardPulseSim {
                 orb.vx -= 2 * dot * nx;
                 orb.vy -= 2 * dot * ny;
               }
-              orb.x = s.x + nx * (lim + 2);
-              orb.y = s.y + ny * (lim + 2);
+              orb.x = this._clamp(s.x + nx * (lim + 2), minX, maxX);
+              orb.y = this._clamp(s.y + ny * (lim + 2), minY, maxY);
               break;
             }
           }
@@ -877,36 +1090,51 @@ export class ShardPulseSim {
       }
     }
 
-    // 5. Laser Turrets (B4) — lock onto highest HP targets
+    // 5. Focus-Ramp Laser Turrets (B4)
     for (const turret of this.lasers) {
       if (!this.timerStarted || this.shapes.length === 0) {
         turret.beamTo = null;
+        turret.targetId = null;
+        turret.lockTime = 0;
         turret.angle += dt * 0.8;
         continue;
       }
-      // Pick highest HP target (prioritizing prism > hex > highest hp)
-      let best = null;
-      let bestScore = -1;
-      for (const s of this.shapes) {
-        if (s.hp <= 0) continue;
-        const prio = s.type === 'prism' ? 400 : s.type === 'hex' ? 120 : 0;
-        const dist = Math.hypot(s.x - turret.x, s.y - turret.y);
-        const score = prio + s.hp - dist * 0.08;
-        if (score > bestScore) {
-          bestScore = score;
-          best = s;
+
+      // Stick to existing live high-priority target or pick highest-HP target
+      let best = this.shapes.find((s) => s.id === turret.targetId && s.hp > 0) || null;
+      if (!best) {
+        let bestScore = -1;
+        for (const s of this.shapes) {
+          if (s.hp <= 0) continue;
+          const prio = s.type === 'prism' ? 450 : s.type === 'hex' ? 140 : 0;
+          const dist = Math.hypot(s.x - turret.x, s.y - turret.y);
+          const score = prio + s.hp - dist * 0.08;
+          if (score > bestScore) {
+            bestScore = score;
+            best = s;
+          }
         }
+        turret.targetId = best ? best.id : null;
+        turret.lockTime = 0;
       }
+
       if (!best) {
         turret.beamTo = null;
         continue;
       }
+
+      turret.lockTime = Math.min(1.2, turret.lockTime + dt);
+      const rampMult = 1.0 + (turret.lockTime / 1.2) * 1.2; // 1.0x -> 2.2x focus ramp
       turret.angle = Math.atan2(best.y - turret.y, best.x - turret.x);
-      turret.beamTo = { x: best.x, y: best.y, color: best.color };
+      turret.beamTo = {
+        x: best.x,
+        y: best.y,
+        radius: best.radius,
+        ramp: turret.lockTime / 1.2,
+      };
       turret.tickAcc += dt * odMult;
-      const laserTick = 0.14;
-      if (turret.tickAcc >= laserTick) {
-        const dmg = this.stats.laserDps * turret.tickAcc;
+      if (turret.tickAcc >= 0.14) {
+        const dmg = this.stats.laserDps * rampMult * turret.tickAcc;
         turret.tickAcc = 0;
         this._damageShape(best, dmg, {
           canCrit: true,
@@ -915,47 +1143,66 @@ export class ShardPulseSim {
         this._emitParticle(
           best.x,
           best.y,
-          (this.rng() - 0.5) * 140,
-          (this.rng() - 0.5) * 140,
-          '#FF9F1C',
-          3,
-          0.18
+          (this.rng() - 0.5) * 130,
+          (this.rng() - 0.5) * 130,
+          '#FFD166',
+          2.8,
+          0.16
         );
       }
     }
 
-    // 6. Magnetizing Shard Pickups
-    const magnetPull = this.cursor.down ? 1150 : 760;
-    for (let i = this.pickups.length - 1; i >= 0; i--) {
+    // 6. Pooled Shard Pickups with Forced-Magnet Failsafe (impossible to orbit forever or escape!)
+    const magnetPull = this.cursor.down ? 1350 : 940;
+    for (let i = 0; i < MAX_PICKUPS; i++) {
       const pk = this.pickups[i];
+      if (!pk.active) continue;
       pk.age += dt;
-      const dx = this.cursor.x - pk.x;
-      const dy = this.cursor.y - pk.y;
+
+      const tx = this.cursor.x;
+      const ty = this.cursor.y;
+      const dx = tx - pk.x;
+      const dy = ty - pk.y;
       const dist = Math.hypot(dx, dy) || 1;
-      if (pk.age > 0.14) {
-        const accel = magnetPull + pk.age * 900;
+
+      if (pk.age >= 1.45 || dist < 28) {
+        // Hard timeout failsafe or direct pickup
+        this._creditShard(pk.value, pk.x, pk.y, false);
+        pk.active = false;
+        continue;
+      }
+
+      if (pk.age >= 1.05) {
+        // Forced direct lerp lock-on: eliminates circular orbiting completely
+        const lerpT = Math.min(1, dt * 11.5);
+        pk.x += dx * lerpT;
+        pk.y += dy * lerpT;
+      } else if (pk.age > 0.12) {
+        const accel = magnetPull + pk.age * 1150;
         pk.vx += (dx / dist) * accel * dt;
         pk.vy += (dy / dist) * accel * dt;
-        // Speed cap
+        // Damp tangential drift so shards curve cleanly into cursor
+        pk.vx *= Math.pow(0.45, dt);
+        pk.vy *= Math.pow(0.45, dt);
         const spd = Math.hypot(pk.vx, pk.vy);
-        if (spd > 920) {
-          pk.vx = (pk.vx / spd) * 920;
-          pk.vy = (pk.vy / spd) * 920;
+        if (spd > 1050) {
+          pk.vx = (pk.vx / spd) * 1050;
+          pk.vy = (pk.vy / spd) * 1050;
         }
+        pk.x += pk.vx * dt;
+        pk.y += pk.vy * dt;
       } else {
         pk.vx *= Math.pow(0.18, dt);
         pk.vy *= Math.pow(0.18, dt);
+        pk.x += pk.vx * dt;
+        pk.y += pk.vy * dt;
       }
-      pk.x += pk.vx * dt;
-      pk.y += pk.vy * dt;
 
-      if (dist < 26 || pk.age > 2.4) {
-        this._creditShard(pk.value, pk.x, pk.y, false);
-        this.pickups.splice(i, 1);
-      }
+      pk.x = this._clamp(pk.x, SAFE_SIDE, this.width - SAFE_SIDE);
+      pk.y = this._clamp(pk.y, SAFE_TOP, this.height - SAFE_BOTTOM);
     }
 
-    // 7. Update pooled particles, floating texts, arcs, shockwaves, pulse rings
+    // 7. Update pooled visual effects
     for (let i = 0; i < MAX_PARTICLES; i++) {
       const p = this.particles[i];
       if (!p.active) continue;
@@ -983,26 +1230,29 @@ export class ShardPulseSim {
       t.vy *= Math.pow(0.35, dt);
     }
 
-    for (let i = this.arcs.length - 1; i >= 0; i--) {
-      this.arcs[i].life -= dt;
-      if (this.arcs[i].life <= 0) this.arcs.splice(i, 1);
+    for (let i = 0; i < MAX_ARCS; i++) {
+      const a = this.arcs[i];
+      if (!a.active) continue;
+      a.life -= dt;
+      if (a.life <= 0) a.active = false;
     }
 
-    for (let i = this.shockwaves.length - 1; i >= 0; i--) {
+    for (let i = 0; i < MAX_SHOCKWAVES; i++) {
       const sw = this.shockwaves[i];
+      if (!sw.active) continue;
       sw.life -= dt;
       sw.r = sw.maxR * (1 - Math.max(0, sw.life / sw.maxLife));
-      if (sw.life <= 0) this.shockwaves.splice(i, 1);
+      if (sw.life <= 0) sw.active = false;
     }
 
-    for (let i = this.pulseRings.length - 1; i >= 0; i--) {
+    for (let i = 0; i < MAX_PULSE_RINGS; i++) {
       const pr = this.pulseRings[i];
+      if (!pr.active) continue;
       pr.life -= dt;
       pr.r = pr.maxR * (0.35 + 0.65 * (1 - Math.max(0, pr.life / pr.maxLife)));
-      if (pr.life <= 0) this.pulseRings.splice(i, 1);
+      if (pr.life <= 0) pr.active = false;
     }
 
-    // Remove dead shapes that may have been killed mid-frame
     for (let i = this.shapes.length - 1; i >= 0; i--) {
       if (this.shapes[i].hp <= 0) this.shapes.splice(i, 1);
     }

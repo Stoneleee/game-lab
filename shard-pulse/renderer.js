@@ -1,5 +1,7 @@
-// High-DPI Canvas 2D renderer for SHARD PULSE
-// Deep indigo (#0B1020) + high-contrast neon geometry + crisp particles + overdrive edge bloom
+// v2 High-DPI Canvas 2D renderer for SHARD PULSE
+// - 0-5s visual onboarding: animated ghost cursor glide + highlighted target cube reticle
+// - Clear visual attribution for Laser focus-ramp lock brackets, Auto Orbs, Chain Arcs, and Shockwaves
+// - Respects Reduced FX & Hide Damage Numbers settings + Safari-safe DPR cap (<= 2)
 
 export class ArenaRenderer {
   constructor(canvas) {
@@ -8,88 +10,74 @@ export class ArenaRenderer {
     this.dpr = 1;
     this.width = 960;
     this.height = 640;
-    this.dust = Array.from({ length: 36 }, (_, i) => ({
+    this.dust = Array.from({ length: 30 }, (_, i) => ({
       x: ((i * 197.3) % 1000) / 1000,
       y: ((i * 353.7) % 1000) / 1000,
-      r: 1 + (i % 3) * 0.6,
-      speed: 0.005 + (i % 5) * 0.002,
-      alpha: 0.08 + (i % 4) * 0.04,
+      r: 1 + (i % 3) * 0.55,
+      speed: 0.004 + (i % 5) * 0.0018,
+      alpha: 0.07 + (i % 4) * 0.035,
     }));
   }
 
   resize(width, height) {
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
-    this.width = width;
-    this.height = height;
-    this.canvas.width = Math.round(width * this.dpr);
-    this.canvas.height = Math.round(height * this.dpr);
-    this.canvas.style.width = `${width}px`;
-    this.canvas.style.height = `${height}px`;
+    this.width = Math.max(320, Math.floor(width));
+    this.height = Math.max(320, Math.floor(height));
+    this.canvas.width = Math.round(this.width * this.dpr);
+    this.canvas.height = Math.round(this.height * this.dpr);
+    this.canvas.style.width = `${this.width}px`;
+    this.canvas.style.height = `${this.height}px`;
   }
 
   render(sim) {
     const ctx = this.ctx;
     const w = this.width;
     const h = this.height;
+    const reduced = sim.settings.reducedFx;
+
     ctx.save();
-    ctx.scale(this.dpr, this.dpr);
+    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
 
     // 1. Deep indigo radial background
-    const bgGrad = ctx.createRadialGradient(w * 0.5, h * 0.48, 30, w * 0.5, h * 0.5, Math.max(w, h) * 0.72);
+    const bgGrad = ctx.createRadialGradient(w * 0.5, h * 0.48, 30, w * 0.5, h * 0.5, Math.max(w, h) * 0.74);
     bgGrad.addColorStop(0, '#131C36');
     bgGrad.addColorStop(0.6, '#0D1326');
     bgGrad.addColorStop(1, '#080C18');
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, w, h);
 
-    // Subtle floating ambient dust (depth without grid cliché)
-    for (const d of this.dust) {
-      const px = ((d.x + sim.elapsed * d.speed) % 1) * w;
-      const py = ((d.y + Math.sin(sim.elapsed * 0.4 + d.x * 8) * 0.015 + 1) % 1) * h;
-      ctx.fillStyle = `rgba(124, 210, 255, ${d.alpha})`;
-      ctx.beginPath();
-      ctx.arc(px, py, d.r, 0, Math.PI * 2);
-      ctx.fill();
+    // Subtle floating ambient dust (skipped in Reduced FX)
+    if (!reduced) {
+      for (const d of this.dust) {
+        const px = ((d.x + sim.elapsed * d.speed) % 1) * w;
+        const py = ((d.y + Math.sin(sim.elapsed * 0.4 + d.x * 8) * 0.015 + 1) % 1) * h;
+        ctx.fillStyle = `rgba(124, 210, 255, ${d.alpha})`;
+        ctx.beginPath();
+        ctx.arc(px, py, d.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
 
-    // Screen shake transform
-    if (sim.shake > 0.15) {
-      const sx = (Math.random() - 0.5) * sim.shake * 1.4;
-      const sy = (Math.random() - 0.5) * sim.shake * 1.4;
+    // Screen shake transform (disabled in Reduced FX)
+    if (!reduced && sim.shake > 0.15) {
+      const sx = (Math.random() - 0.5) * sim.shake * 1.3;
+      const sy = (Math.random() - 0.5) * sim.shake * 1.3;
       ctx.translate(sx, sy);
     }
 
-    // 2. Zero-tutorial center prompt before first damage
+    // 2. 0-5s Visual Onboarding Guide (animated ghost cursor trajectory toward highlighted cube)
     if (!sim.timerStarted && sim.phase === 'arena') {
-      const cx = w * 0.5;
-      const cy = h * 0.5;
-      const pulse = 1 + Math.sin(sim.elapsed * 3.2) * 0.08;
-      ctx.save();
-      ctx.strokeStyle = 'rgba(34, 229, 255, 0.42)';
-      ctx.lineWidth = 2;
-      ctx.setLineDash([7, 7]);
-      ctx.beginPath();
-      ctx.arc(cx, cy, 74 * pulse, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.setLineDash([]);
-
-      ctx.fillStyle = 'rgba(226, 248, 255, 0.92)';
-      ctx.font = '700 16px "Space Grotesk", system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('MOVE / DRAG TO BREAK', cx, cy - 8);
-      ctx.fillStyle = 'rgba(138, 180, 220, 0.85)';
-      ctx.font = '500 13px system-ui, "PingFang SC", sans-serif';
-      ctx.fillText('滑动光标或手指粉碎方块 · 首次命中开始计时', cx, cy + 16);
-      ctx.restore();
+      this._drawOnboardingCue(ctx, sim, w, h);
     }
 
-    // 3. Shockwaves & pulse wave ripples
-    for (const sw of sim.shockwaves) {
+    // 3. Pooled Shockwaves & Pulse Wave Ripples
+    for (let i = 0; i < sim.shockwaves.length; i++) {
+      const sw = sim.shockwaves[i];
+      if (!sw.active) continue;
       const a = Math.max(0, sw.life / sw.maxLife);
       ctx.save();
       ctx.strokeStyle = sw.color;
-      ctx.globalAlpha = a * 0.72;
+      ctx.globalAlpha = a * 0.7;
       ctx.lineWidth = 3 * a + 1;
       ctx.beginPath();
       ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
@@ -97,45 +85,52 @@ export class ArenaRenderer {
       ctx.restore();
     }
 
-    for (const pr of sim.pulseRings) {
+    for (let i = 0; i < sim.pulseRings.length; i++) {
+      const pr = sim.pulseRings[i];
+      if (!pr.active) continue;
       const a = Math.max(0, pr.life / pr.maxLife);
       ctx.save();
       ctx.strokeStyle = pr.overdrive ? '#FFD700' : '#22E5FF';
-      ctx.globalAlpha = a * 0.55;
-      ctx.lineWidth = 2.5 * a;
+      ctx.globalAlpha = a * 0.52;
+      ctx.lineWidth = 2.4 * a;
       ctx.beginPath();
       ctx.arc(pr.x, pr.y, pr.r, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     }
 
-    // 4. Laser Turrets & Beams
+    // 4. Focus-Ramp Laser Turrets & Target Lock Brackets
     for (const t of sim.lasers) {
       if (t.beamTo) {
+        const ramp = t.beamTo.ramp || 0;
         ctx.save();
         ctx.lineCap = 'round';
-        // Outer glow
-        ctx.strokeStyle = sim.overdriveTimer > 0 ? 'rgba(255, 215, 0, 0.42)' : 'rgba(255, 159, 28, 0.38)';
-        ctx.lineWidth = 10;
+        ctx.strokeStyle =
+          sim.overdriveTimer > 0
+            ? 'rgba(255, 215, 0, 0.45)'
+            : `rgba(255, 159, 28, ${0.32 + ramp * 0.25})`;
+        ctx.lineWidth = 7 + ramp * 6;
         ctx.beginPath();
         ctx.moveTo(t.x, t.y);
         ctx.lineTo(t.beamTo.x, t.beamTo.y);
         ctx.stroke();
-        // Inner white-hot core
+
         ctx.strokeStyle = '#FFF7D6';
-        ctx.lineWidth = 2.6;
+        ctx.lineWidth = 2.2 + ramp * 1.4;
         ctx.beginPath();
         ctx.moveTo(t.x, t.y);
         ctx.lineTo(t.beamTo.x, t.beamTo.y);
         ctx.stroke();
-        // Impact flare
-        ctx.fillStyle = '#FFD700';
-        ctx.beginPath();
-        ctx.arc(t.beamTo.x, t.beamTo.y, 5 + Math.sin(sim.elapsed * 30) * 1.5, 0, Math.PI * 2);
-        ctx.fill();
+
+        // Target lock brackets around focused enemy (clear visual attribution!)
+        const br = (t.beamTo.radius || 24) + 7;
+        ctx.strokeStyle = '#FFD166';
+        ctx.lineWidth = 2;
+        this._drawLockBrackets(ctx, t.beamTo.x, t.beamTo.y, br);
         ctx.restore();
       }
-      // Turret chassis
+
+      // Turret chassis + focus charge ring
       ctx.save();
       ctx.translate(t.x, t.y);
       ctx.rotate(t.angle);
@@ -146,7 +141,6 @@ export class ArenaRenderer {
       ctx.arc(0, 0, 14, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
-      // Barrel
       ctx.fillStyle = '#FFD700';
       ctx.fillRect(4, -3, 13, 6);
       ctx.beginPath();
@@ -157,24 +151,29 @@ export class ArenaRenderer {
 
     // 5. Geometric Target Shapes
     for (const s of sim.shapes) {
-      this._drawShape(ctx, s, sim.elapsed);
+      this._drawShape(ctx, s, sim.elapsed, reduced);
     }
 
-    // 6. Chain Lightning Arcs
-    for (const arc of sim.arcs) {
+    // 6. Pooled Chain Lightning Arcs
+    for (let i = 0; i < sim.arcs.length; i++) {
+      const arc = sim.arcs[i];
+      if (!arc.active) continue;
       const a = Math.max(0, arc.life / arc.maxLife);
-      this._drawLightning(ctx, arc.x1, arc.y1, arc.x2, arc.y2, a);
+      this._drawLightning(ctx, arc.x1, arc.y1, arc.x2, arc.y2, a, reduced);
     }
 
-    // 7. Auto Orbs & velocity ribbons
+    // 7. Auto Orbs & Luminous Trails
     for (const orb of sim.orbs) {
       if (orb.trail.length > 1) {
         ctx.save();
         ctx.lineCap = 'round';
         for (let i = 1; i < orb.trail.length; i++) {
           const t = i / orb.trail.length;
-          ctx.strokeStyle = sim.overdriveTimer > 0 ? `rgba(255, 220, 77, ${t * 0.65})` : `rgba(255, 159, 28, ${t * 0.6})`;
-          ctx.lineWidth = orb.radius * 1.5 * t;
+          ctx.strokeStyle =
+            sim.overdriveTimer > 0
+              ? `rgba(255, 220, 77, ${t * 0.62})`
+              : `rgba(255, 159, 28, ${t * 0.56})`;
+          ctx.lineWidth = orb.radius * 1.45 * t;
           ctx.beginPath();
           ctx.moveTo(orb.trail[i - 1].x, orb.trail[i - 1].y);
           ctx.lineTo(orb.trail[i].x, orb.trail[i].y);
@@ -183,11 +182,13 @@ export class ArenaRenderer {
         ctx.restore();
       }
       ctx.save();
-      ctx.shadowColor = '#FF9F1C';
-      ctx.shadowBlur = 14;
+      if (!reduced) {
+        ctx.shadowColor = '#FF9F1C';
+        ctx.shadowBlur = 12;
+      }
       ctx.fillStyle = '#FFF5D6';
       ctx.strokeStyle = '#FF9F1C';
-      ctx.lineWidth = 2.5;
+      ctx.lineWidth = 2.4;
       ctx.beginPath();
       ctx.arc(orb.x, orb.y, orb.radius, 0, Math.PI * 2);
       ctx.fill();
@@ -195,14 +196,26 @@ export class ArenaRenderer {
       ctx.restore();
     }
 
-    // 8. Shard Pickups
-    for (const pk of sim.pickups) {
+    // 8. Pooled Shard Pickups (with subtle magnetic tether when locked-on!)
+    for (let i = 0; i < sim.pickups.length; i++) {
+      const pk = sim.pickups[i];
+      if (!pk.active) continue;
+      if (pk.age >= 0.85 && !reduced) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(124, 248, 255, 0.22)';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(pk.x, pk.y);
+        ctx.lineTo(sim.cursor.x, sim.cursor.y);
+        ctx.stroke();
+        ctx.restore();
+      }
       ctx.save();
       ctx.translate(pk.x, pk.y);
       ctx.rotate(sim.elapsed * 5 + pk.age * 4);
       ctx.fillStyle = pk.color;
       ctx.strokeStyle = '#FFFFFF';
-      ctx.lineWidth = 1.2;
+      ctx.lineWidth = 1.1;
       const r = pk.radius;
       ctx.beginPath();
       ctx.moveTo(0, -r);
@@ -215,7 +228,7 @@ export class ArenaRenderer {
       ctx.restore();
     }
 
-    // 9. Particles (pooled)
+    // 9. Pooled Particles
     for (let i = 0; i < sim.particles.length; i++) {
       const p = sim.particles[i];
       if (!p.active) continue;
@@ -239,13 +252,12 @@ export class ArenaRenderer {
       ctx.restore();
     }
 
-    // 10. Cursor Pulse Ring
+    // 10. Hover-to-Act Cursor Pulse Ring
     if (sim.cursor.active && sim.phase === 'arena') {
       const r = sim.stats.pulseRadius;
       const isOd = sim.overdriveTimer > 0;
       const ringColor = isOd ? '#FFD700' : '#22E5FF';
       ctx.save();
-      // Soft interior field fill
       const fieldGrad = ctx.createRadialGradient(
         sim.cursor.x,
         sim.cursor.y,
@@ -255,26 +267,26 @@ export class ArenaRenderer {
         r
       );
       fieldGrad.addColorStop(0, isOd ? 'rgba(255, 215, 0, 0.14)' : 'rgba(34, 229, 255, 0.12)');
-      fieldGrad.addColorStop(0.85, isOd ? 'rgba(255, 215, 0, 0.05)' : 'rgba(34, 229, 255, 0.04)');
+      fieldGrad.addColorStop(0.85, isOd ? 'rgba(255, 215, 0, 0.04)' : 'rgba(34, 229, 255, 0.04)');
       fieldGrad.addColorStop(1, 'rgba(34, 229, 255, 0)');
       ctx.fillStyle = fieldGrad;
       ctx.beginPath();
       ctx.arc(sim.cursor.x, sim.cursor.y, r, 0, Math.PI * 2);
       ctx.fill();
 
-      // Main luminous ring
-      ctx.shadowColor = ringColor;
-      ctx.shadowBlur = sim.cursor.down ? 18 : 11;
+      if (!reduced) {
+        ctx.shadowColor = ringColor;
+        ctx.shadowBlur = sim.cursor.down ? 16 : 10;
+      }
       ctx.strokeStyle = ringColor;
       ctx.lineWidth = sim.cursor.down ? 3 : 2.2;
       ctx.beginPath();
       ctx.arc(sim.cursor.x, sim.cursor.y, r, 0, Math.PI * 2);
       ctx.stroke();
 
-      // Rotating accent arcs
       ctx.shadowBlur = 0;
-      ctx.strokeStyle = 'rgba(255,255,255,0.75)';
-      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = 'rgba(255,255,255,0.72)';
+      ctx.lineWidth = 1.5;
       const rot = sim.elapsed * (isOd ? 5 : 2.1);
       for (let k = 0; k < 3; k++) {
         const start = rot + (k * Math.PI * 2) / 3;
@@ -283,7 +295,6 @@ export class ArenaRenderer {
         ctx.stroke();
       }
 
-      // Crisp center reticle dot
       ctx.fillStyle = '#FFFFFF';
       ctx.beginPath();
       ctx.arc(sim.cursor.x, sim.cursor.y, 3.5, 0, Math.PI * 2);
@@ -291,7 +302,7 @@ export class ArenaRenderer {
       ctx.restore();
     }
 
-    // 11. Floating Numbers
+    // 11. Pooled Floating Numbers
     ctx.save();
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -303,17 +314,24 @@ export class ArenaRenderer {
       const size = Math.round(14 * t.scale);
       ctx.font = `800 ${size}px "JetBrains Mono", "Space Grotesk", monospace`;
       ctx.fillStyle = '#070B16';
-      ctx.fillText(t.text, t.x + 1.5, t.y + 1.5);
+      ctx.fillText(t.text, t.x + 1.4, t.y + 1.4);
       ctx.fillStyle = t.color;
       ctx.fillText(t.text, t.x, t.y);
     }
     ctx.restore();
 
-    // 12. Overdrive screen edge bloom
+    // 12. Overdrive Screen Edge Bloom
     if (sim.overdriveTimer > 0) {
-      const pulse = 0.28 + Math.sin(sim.elapsed * 14) * 0.1;
+      const pulse = reduced ? 0.18 : 0.26 + Math.sin(sim.elapsed * 14) * 0.08;
       ctx.save();
-      const edge = ctx.createRadialGradient(w * 0.5, h * 0.5, Math.min(w, h) * 0.34, w * 0.5, h * 0.5, Math.max(w, h) * 0.72);
+      const edge = ctx.createRadialGradient(
+        w * 0.5,
+        h * 0.5,
+        Math.min(w, h) * 0.36,
+        w * 0.5,
+        h * 0.5,
+        Math.max(w, h) * 0.72
+      );
       edge.addColorStop(0, 'rgba(255, 215, 0, 0)');
       edge.addColorStop(1, `rgba(255, 200, 40, ${pulse})`);
       ctx.fillStyle = edge;
@@ -324,18 +342,97 @@ export class ArenaRenderer {
     ctx.restore();
   }
 
-  _drawShape(ctx, s, elapsed) {
+  _drawOnboardingCue(ctx, sim, w, h) {
+    const cx = w * 0.5;
+    const cy = h * 0.5;
+    const pulse = 1 + Math.sin(sim.elapsed * 3.4) * 0.07;
+
+    ctx.save();
+    // Highlight target cube & animate a smooth ghost cursor arc gliding toward it
+    const target = sim.shapes.find((s) => s.id === sim.guideShapeId) || sim.shapes[0];
+    if (target) {
+      // Target lock ring on recommended first cube
+      ctx.strokeStyle = 'rgba(34, 229, 255, 0.78)';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(target.x, target.y, target.radius + 11 * pulse, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Dashed trajectory curve from center -> target
+      const tPhase = (sim.elapsed * 0.72) % 1;
+      const ease = tPhase < 0.75 ? tPhase / 0.75 : 1;
+      const gx = cx + (target.x - cx) * ease;
+      const gy = cy + (target.y - cy) * ease;
+
+      ctx.strokeStyle = 'rgba(34, 229, 255, 0.34)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(target.x, target.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Animated ghost cursor pulse ring
+      ctx.strokeStyle = `rgba(34, 229, 255, ${0.72 * (1 - tPhase * 0.35)})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(gx, gy, 24, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = '#E6FCFF';
+      ctx.beginPath();
+      ctx.arc(gx, gy, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Center soft ring + crisp bilingual micro-cue
+    ctx.strokeStyle = 'rgba(34, 229, 255, 0.38)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([7, 7]);
+    ctx.beginPath();
+    ctx.arc(cx, cy, 68 * pulse, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.fillStyle = 'rgba(232, 248, 255, 0.94)';
+    ctx.font = '700 16px "Space Grotesk", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('MOVE / DRAG TO BREAK', cx, cy - 8);
+    ctx.fillStyle = 'rgba(154, 194, 232, 0.9)';
+    ctx.font = '500 13px system-ui, "PingFang SC", sans-serif';
+    ctx.fillText('滑动即自动攻击（无需点击）· 命中后开始计时', cx, cy + 16);
+    ctx.restore();
+  }
+
+  _drawLockBrackets(ctx, x, y, r) {
+    const len = 7;
+    const corners = [
+      [-1, -1],
+      [1, -1],
+      [1, 1],
+      [-1, 1],
+    ];
+    for (const [sx, sy] of corners) {
+      ctx.beginPath();
+      ctx.moveTo(x + sx * r, y + sy * (r - len));
+      ctx.lineTo(x + sx * r, y + sy * r);
+      ctx.lineTo(x + sx * (r - len), y + sy * r);
+      ctx.stroke();
+    }
+  }
+
+  _drawShape(ctx, s, elapsed, reduced) {
     const hpRatio = Math.max(0, s.hp / s.maxHp);
-    const scale = s.scalePop * (s.hitFlash > 0 ? 1.12 : 1.0);
+    const scale = s.scalePop * (s.hitFlash > 0 ? 1.11 : 1.0);
     const isFlash = s.hitFlash > 0;
 
     ctx.save();
     ctx.translate(s.x, s.y);
 
-    // Golden Prism escape countdown ring (stays upright around diamond)
     if (s.type === 'prism' && Number.isFinite(s.ttl)) {
       const pct = Math.max(0, s.ttl / s.maxTtl);
-      ctx.strokeStyle = 'rgba(255, 215, 0, 0.3)';
+      ctx.strokeStyle = 'rgba(255, 215, 0, 0.28)';
       ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.arc(0, 0, s.radius + 9, 0, Math.PI * 2);
@@ -350,8 +447,10 @@ export class ArenaRenderer {
     ctx.rotate(s.rot);
     ctx.scale(scale, scale);
 
-    ctx.shadowColor = isFlash ? '#FFFFFF' : s.glow;
-    ctx.shadowBlur = isFlash ? 20 : 12;
+    if (!reduced) {
+      ctx.shadowColor = isFlash ? '#FFFFFF' : s.glow;
+      ctx.shadowBlur = isFlash ? 18 : 11;
+    }
     ctx.fillStyle = isFlash ? '#FFFFFF' : s.color;
     ctx.strokeStyle = '#FFFFFF';
     ctx.lineWidth = 2;
@@ -361,17 +460,14 @@ export class ArenaRenderer {
       this._roundRect(ctx, -half, -half, half * 2, half * 2, 5);
       ctx.fill();
       ctx.stroke();
-      // Subtle inner neon facet
       ctx.shadowBlur = 0;
       ctx.fillStyle = 'rgba(255,255,255,0.22)';
       ctx.fillRect(-half * 0.55, -half * 0.55, half * 0.6, half * 0.32);
     } else if (s.type === 'hex') {
-      // Inner solid hex
       this._polygon(ctx, 6, s.radius * 0.72);
       ctx.fill();
       ctx.stroke();
 
-      // Peeling double-layer outer armor frame (strips off in 6 segments based on HP!)
       ctx.shadowBlur = 0;
       const armorSegs = Math.ceil(hpRatio * 6);
       const outerR = s.radius * 1.06;
@@ -397,7 +493,6 @@ export class ArenaRenderer {
         ctx.stroke();
       }
     } else if (s.type === 'prism') {
-      // Rotating golden diamond with shimmering facet
       const r = s.radius;
       ctx.beginPath();
       ctx.moveTo(0, -r * 1.15);
@@ -422,7 +517,6 @@ export class ArenaRenderer {
 
     ctx.restore();
 
-    // Compact HP bar underneath damaged high-HP targets
     if (hpRatio < 0.99 && s.maxHp > 10) {
       const bw = s.radius * 1.7;
       const bh = 4;
@@ -461,10 +555,10 @@ export class ArenaRenderer {
     ctx.closePath();
   }
 
-  _drawLightning(ctx, x1, y1, x2, y2, alpha) {
+  _drawLightning(ctx, x1, y1, x2, y2, alpha, reduced) {
     ctx.save();
     ctx.globalAlpha = alpha;
-    const steps = 6;
+    const steps = reduced ? 3 : 5;
     const pts = [{ x: x1, y: y1 }];
     const dx = x2 - x1;
     const dy = y2 - y1;
@@ -473,7 +567,7 @@ export class ArenaRenderer {
     const ny = dx / len;
     for (let i = 1; i < steps; i++) {
       const t = i / steps;
-      const jitter = (Math.random() - 0.5) * 22;
+      const jitter = (Math.random() - 0.5) * 18;
       pts.push({
         x: x1 + dx * t + nx * jitter,
         y: y1 + dy * t + ny * jitter,
@@ -482,14 +576,14 @@ export class ArenaRenderer {
     pts.push({ x: x2, y: y2 });
 
     ctx.strokeStyle = '#22E5FF';
-    ctx.lineWidth = 5;
+    ctx.lineWidth = reduced ? 3 : 4.5;
     ctx.lineJoin = 'round';
     ctx.beginPath();
     pts.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
     ctx.stroke();
 
     ctx.strokeStyle = '#FFFFFF';
-    ctx.lineWidth = 1.8;
+    ctx.lineWidth = 1.6;
     ctx.beginPath();
     pts.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
     ctx.stroke();

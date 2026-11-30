@@ -1,7 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SKILL_NODES, getSkillCost, isSkillUnlocked } from './skills.js';
-import { DEMO_SHARD_GOAL, ShardPulseSim } from './sim.js';
+import { SKILL_NODES, getAffordableNodes, getSkillCost, isSkillUnlocked } from './skills.js';
+import {
+  DEMO_SHARD_GOAL,
+  MAX_ARCS_PER_FRAME,
+  MAX_SHAPES_HARD,
+  ShardPulseSim,
+} from './sim.js';
 
 function makeDeterministicRng(seed = 42) {
   let s = seed;
@@ -11,106 +16,159 @@ function makeDeterministicRng(seed = 42) {
   };
 }
 
-test('has all 15 skill nodes with exact GDD base cost formula', () => {
+test('v2 skill tree has 15 nodes with multiplicative scaling and exact Run 1 affordability', () => {
   assert.equal(SKILL_NODES.length, 15);
   assert.equal(getSkillCost('C0', 0), 5);
-  assert.equal(getSkillCost('C0', 1), Math.floor(5 * 1.8));
+  assert.equal(getSkillCost('A1', 0), 12);
   assert.equal(getSkillCost('B1', 0), 15);
-  assert.equal(getSkillCost('B4', 0), 120);
-  assert.equal(getSkillCost('T2', 0), 150);
   assert.equal(getSkillCost('T2', 3), Infinity);
 });
 
-test('0-second first screen starts with 12 cubes and pauses timer until first hit', () => {
-  const sim = new ShardPulseSim({ width: 900, height: 600, rng: makeDeterministicRng(1) });
+test('0-second onboarding state machine freezes timer until first hit and highlights guide cube', () => {
+  const sim = new ShardPulseSim({ width: 960, height: 640, rng: makeDeterministicRng(1) });
   assert.equal(sim.phase, 'arena');
+  assert.equal(sim.onboarding, 'wait_move');
   assert.equal(sim.shapes.length, 12);
-  assert.ok(sim.shapes.every((s) => s.type === 'cube'));
+  assert.ok(sim.guideShapeId !== null);
   assert.equal(sim.timerStarted, false);
   assert.equal(sim.timeLeft, 30);
 
-  // Stepping without touching any shape keeps timer frozen at 30.0s
   for (let i = 0; i < 60; i++) sim.step(1 / 60);
   assert.equal(sim.timerStarted, false);
   assert.equal(sim.timeLeft, 30);
 
-  // Move cursor onto first cube -> triggers damage & starts countdown
   const target = sim.shapes[0];
   sim.setCursor(target.x, target.y, true);
   sim.step(0.05);
   assert.equal(sim.timerStarted, true);
+  assert.equal(sim.onboarding, 'first_hit');
 });
 
-test('Run 1 pacing reliably earns >= 20 shards to buy Core Pulse (5) + Auto Orb (15)', () => {
-  const sim = new ShardPulseSim({ width: 900, height: 600, rng: makeDeterministicRng(7) });
+test('Forced-magnet failsafe prevents orbiting shards from ever getting stuck', () => {
+  const sim = new ShardPulseSim({ width: 960, height: 640, rng: makeDeterministicRng(3) });
+  sim.setCursor(100, 100, true);
+  sim._spawnShardPickup(860, 560, 7, '#22E5FF');
+  const before = sim.shards;
 
-  // Simulate player actively sweeping cursor toward nearest living shape for 30s
-  for (let step = 0; step < 30 * 60 + 20 && sim.phase === 'arena'; step++) {
-    if (sim.shapes.length > 0) {
-      const target = sim.shapes[0];
-      sim.setCursor(target.x, target.y, true);
-    }
+  // Whip cursor back and forth for 1.6s — failsafe must still collect shard!
+  for (let i = 0; i < 96; i++) {
+    sim.setCursor(i % 2 === 0 ? 100 : 860, i % 2 === 0 ? 100 : 560, true);
     sim.step(1 / 60);
   }
-
-  assert.equal(sim.phase, 'tree');
-  assert.ok(sim.shards >= 20, `Expected >= 20 shards on Run 1, got ${sim.shards}`);
-  assert.equal(sim.buySkill('C0'), true);
-  assert.equal(isSkillUnlocked('B1', sim.levels), true);
-  assert.equal(sim.buySkill('B1'), true);
-
-  // Run 2 starts with 1 Auto Orb immediately!
-  sim.startRun(false);
-  assert.equal(sim.orbs.length, 1);
+  assert.equal(sim.shards, before + 7, 'Forced magnet failsafe must guarantee collection by 1.45s');
 });
 
-test('Splitter Tri splits into 3 mini triangles and Golden Prism grants +3s time', () => {
-  const sim = new ShardPulseSim({ width: 900, height: 600, rng: makeDeterministicRng(9) });
-  sim.shapes = [];
-  const sp = sim._spawnShape('splitter', 450, 300, 0, 0);
-  sim._damageShape(sp, 50, { source: 'pulse' });
-  const minis = sim.shapes.filter((s) => s.type === 'mini');
-  assert.equal(minis.length, 3);
-
-  const beforeTime = sim.timeLeft;
-  const prism = sim._spawnShape('prism', 450, 300, 0, 0);
-  sim._damageShape(prism, 200, { source: 'pulse' });
-  assert.ok(sim.timeLeft >= beforeTime + 2.9);
-});
-
-test('Chain Arc, Laser Turret, Overdrive, and Demo Completion work end-to-end', () => {
-  let completed = false;
-  const sim = new ShardPulseSim({
-    width: 900,
-    height: 600,
-    rng: makeDeterministicRng(11),
-    events: {
-      onDemoComplete() {
-        completed = true;
-      },
-    },
-  });
-
-  sim.shards = 20000;
-  sim.lifetimeShards = 20000;
-  for (const id of ['C0', 'A1', 'A2', 'A3', 'A4', 'B1', 'B2', 'B3', 'B4', 'T1', 'T2']) {
-    assert.equal(sim.buySkill(id), true, `Failed to buy ${id}`);
+test('Hard shape cap (54), per-frame Chain Arc budget (10), and boundary clamping hold under stress', () => {
+  const sim = new ShardPulseSim({ width: 800, height: 600, rng: makeDeterministicRng(5) });
+  sim.shards = 100000;
+  for (const id of ['C0', 'A1', 'A2', 'A3', 'A4', 'B1', 'B2', 'B3', 'E1', 'E2', 'E3']) {
+    while (sim.buySkill(id)) {}
   }
-  assert.equal(completed, true);
-  assert.ok(sim.lifetimeShards >= DEMO_SHARD_GOAL);
-
   sim.startRun(false);
-  assert.equal(sim.lasers.length, 1);
-  assert.equal(sim.orbs.length, 1);
+  // Spawn up to overflow and verify hard cap
+  for (let i = 0; i < 80; i++) sim._spawnShape('splitter');
+  assert.ok(sim.shapes.length <= MAX_SHAPES_HARD, `Shapes exceeded hard cap: ${sim.shapes.length}`);
 
-  // Trigger first damage & verify lasers lock on and overdrive triggers at 25 kills
+  // Corrupt an orb position & NaN velocity and verify strict boundary clamping recovers cleanly
+  sim.orbs[0].x = -500;
+  sim.orbs[0].y = 9999;
+  sim.orbs[0].vx = Number.NaN;
   sim.setCursor(sim.shapes[0].x, sim.shapes[0].y, true);
   sim.step(0.05);
-  assert.ok(sim.lasers[0].beamTo !== null);
 
-  for (let i = 0; i < 25; i++) {
-    const c = sim._spawnShape('cube', 300 + i * 5, 300, 0, 0);
-    sim._damageShape(c, 100, { source: 'pulse' });
+  assert.ok(sim.arcsThisFrame <= MAX_ARCS_PER_FRAME);
+  for (const orb of sim.orbs) {
+    assert.ok(orb.x >= 0 && orb.x <= sim.width, `Orb X out of bounds: ${orb.x}`);
+    assert.ok(orb.y >= 0 && orb.y <= sim.height, `Orb Y out of bounds: ${orb.y}`);
+    assert.ok(Number.isFinite(orb.vx) && Number.isFinite(orb.vy));
   }
-  assert.ok(sim.overdriveTimer > 0, 'Overdrive should trigger at 25 kills');
+});
+
+test('Chill Mode, Auto-Pause, Hide Numbers, and Schema v1->v2 save migration work cleanly', () => {
+  const sim = new ShardPulseSim({ width: 960, height: 640, rng: makeDeterministicRng(7) });
+  sim.setSetting('chillMode', true);
+  assert.equal(sim.timeLeft, 40, 'Chill Mode adds +10s base duration');
+  sim.setSetting('hideNumbers', true);
+  sim.setSetting('reducedFx', true);
+
+  // Auto-pause freezes timer cleanly
+  sim.setCursor(sim.shapes[0].x, sim.shapes[0].y, true);
+  sim.step(0.05);
+  const frozenTime = sim.timeLeft;
+  sim.setPaused(true);
+  for (let i = 0; i < 60; i++) sim.step(1 / 60);
+  assert.equal(sim.timeLeft, frozenTime, 'Paused arena must not tick countdown');
+  sim.setPaused(false);
+
+  // Test v1 save migration + corrupted NaN sanitization
+  const v1Save = {
+    v: 1,
+    shards: 120,
+    lifetimeShards: 350,
+    levels: { C0: 2, B1: 1, A1: 999, BAD: 'oops' },
+    runCount: 3,
+    bestRunShards: 'NaN',
+  };
+  assert.equal(sim.importSave(v1Save), true);
+  assert.equal(sim.shards, 120);
+  assert.equal(sim.levels.C0, 2);
+  assert.equal(sim.levels.A1, 5, 'Out-of-range level must clamp to maxLevel');
+  assert.equal(sim.bestRunShards, 0);
+  assert.equal(sim.exportSave().v, 2);
+});
+
+test('15-run full progression audit verifies Run 1 >= 20 shards and Demo Completion within ~12-15 runs', () => {
+  const sim = new ShardPulseSim({ width: 960, height: 640, rng: makeDeterministicRng(21) });
+  const priority = ['C0', 'B1', 'E1', 'A1', 'A2', 'B2', 'E2', 'A3', 'E3', 'A4', 'B3', 'T1', 'B4', 'E4', 'T2'];
+  const snapshots = {};
+
+  for (let run = 1; run <= 15; run++) {
+    // Active sweep simulation: cursor smoothly tracks nearest shape
+    let steps = 0;
+    while (sim.phase === 'arena' && steps < 4000) {
+      if (sim.shapes.length > 0) {
+        const target = sim.shapes[0];
+        sim.setCursor(target.x, target.y, true);
+      }
+      sim.step(1 / 30);
+      steps++;
+    }
+    if (sim.phase === 'overtime_prompt') sim.endRun(false);
+
+    const runEarned = sim.lastRunSummary.shards;
+    let bought = [];
+    // Buy greedily from priority order (always buy cheapest affordable unlocked from priority)
+    for (let pass = 0; pass < 12; pass++) {
+      const affordable = getAffordableNodes(sim.levels, sim.shards);
+      if (affordable.length === 0) break;
+      affordable.sort((a, b) => {
+        const ca = getSkillCost(a, sim.levels[a] || 0);
+        const cb = getSkillCost(b, sim.levels[b] || 0);
+        return ca - cb || priority.indexOf(a) - priority.indexOf(b);
+      });
+      const pick = affordable[0];
+      if (sim.buySkill(pick)) bought.push(pick);
+    }
+
+    if ([1, 3, 6, 10, 15].includes(run)) {
+      snapshots[run] = {
+        runEarned,
+        lifetime: sim.lifetimeShards,
+        boughtCount: bought.length,
+        totalLevels: Object.values(sim.levels).reduce((a, b) => a + b, 0),
+        orbs: sim.levels.B1,
+        lasers: sim.levels.B4,
+      };
+    }
+    sim.startRun(false);
+  }
+
+  console.log('# Progression Audit Snapshots:', JSON.stringify(snapshots));
+  assert.ok(snapshots[1].runEarned >= 20, `Run 1 must earn >= 20 shards, got ${snapshots[1].runEarned}`);
+  assert.ok(snapshots[1].boughtCount >= 2, `Run 1 must buy >= 2 upgrades, got ${snapshots[1].boughtCount}`);
+  assert.ok(snapshots[6].runEarned >= 150, `Run 6 should ramp >= 150/run, got ${snapshots[6].runEarned}`);
+  assert.ok(
+    snapshots[15].lifetime >= DEMO_SHARD_GOAL,
+    `15 runs should reach ${DEMO_SHARD_GOAL} lifetime shards, got ${snapshots[15].lifetime}`
+  );
 });

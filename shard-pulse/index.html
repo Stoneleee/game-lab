@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
-  <meta name="description" content="SHARD PULSE（碎片脉冲）：30 秒霓虹几何竞技场微增量游戏。扫碎方块收集碎片，点亮 15 节点网状技能树，进化出弹球、激光塔与连锁闪电满屏爆破。" />
+  <meta name="description" content="SHARD PULSE v2（碎片脉冲）：零操作摩擦的 30 秒霓虹几何竞技场微增量游戏。滑动扫碎方块，点亮 15 节点乘区技能树，进化出弹球、聚焦激光塔与连锁电弧满屏爆破。" />
   <meta name="theme-color" content="#0B1020" />
   <title>SHARD PULSE · 碎片脉冲</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230B1020'/%3E%3Crect x='8' y='8' width='16' height='16' rx='3' fill='%2322E5FF'/%3E%3C/svg%3E" />
@@ -13,13 +13,13 @@
   <div id="app">
     <canvas id="arena-canvas" aria-label="SHARD PULSE 几何竞技场"></canvas>
 
-    <!-- Minimal floating top HUD -->
+    <!-- Safe-margin top HUD (avoids itch.io / CrazyGames edges & bottom-right fullscreen overlay) -->
     <header id="hud" aria-label="游戏状态栏">
       <div class="hud-left">
         <a id="back-lobby" class="icon-btn" href="../" title="返回游戏实验室">←</a>
         <div class="brand">
           <h1>SHARD PULSE</h1>
-          <span class="brand-sub">碎片脉冲</span>
+          <span class="brand-sub">碎片脉冲 <em id="mode-pill" class="mode-tag" hidden>轻松模式</em></span>
         </div>
       </div>
 
@@ -43,12 +43,52 @@
       </div>
 
       <div class="hud-right">
-        <button id="btn-cashout" class="hud-btn" type="button" title="提前进入技能树">技能树</button>
-        <button id="btn-mute" class="icon-btn" type="button" aria-pressed="false" title="静音切换">🔊</button>
+        <button id="btn-cashout" class="hud-btn" type="button" title="进入技能树升级">
+          <span>技能树</span>
+          <span id="hud-upgrade-badge" class="up-badge" hidden>可升 0</span>
+        </button>
+        <button id="btn-settings" class="icon-btn" type="button" aria-expanded="false" aria-controls="settings-popover" title="性能与模式设置">⚙</button>
+        <button id="btn-mute" class="icon-btn" type="button" aria-pressed="false" title="一键静音">🔊</button>
       </div>
     </header>
 
-    <!-- Lightweight +15s Overtime prompt (auto-dismisses after 2.2s if untouched) -->
+    <!-- Performance & Comfort Settings Popover -->
+    <aside id="settings-popover" hidden aria-label="性能与舒适设置">
+      <div class="set-title">画面与模式设置</div>
+      <label class="set-row">
+        <span>
+          <strong>轻松解压模式 (Chill)</strong>
+          <small>+10 秒时长 · +25% 碎片 · -20% 血量</small>
+        </span>
+        <input id="opt-chill" type="checkbox" />
+      </label>
+      <label class="set-row">
+        <span>
+          <strong>隐藏伤害飘字</strong>
+          <small>后期满屏核爆时保持画面极简清晰</small>
+        </span>
+        <input id="opt-hide-numbers" type="checkbox" />
+      </label>
+      <label class="set-row">
+        <span>
+          <strong>精简特效 (Reduced FX)</strong>
+          <small>减少粒子数量并关闭震屏，低配稳 60fps</small>
+        </span>
+        <input id="opt-reduced-fx" type="checkbox" />
+      </label>
+      <div class="set-foot">进度自动静默保存 · 切屏自动暂停</div>
+    </aside>
+
+    <!-- Auto-Pause Overlay on Tab Switch / Blur -->
+    <div id="pause-overlay" hidden>
+      <div class="pause-card" role="dialog" aria-modal="true">
+        <h2>已自动暂停</h2>
+        <p>切回标签页后不会消耗倒计时</p>
+        <button id="btn-resume" class="play-btn" type="button">继续本局</button>
+      </div>
+    </div>
+
+    <!-- Lightweight +15s Overtime prompt (centered bottom-safe, clear of bottom-right corner) -->
     <div id="overtime-banner" hidden>
       <button id="btn-overtime" type="button">
         <span class="ot-title">⚡ +15s OVERDRIVE 加时</span>
@@ -56,8 +96,8 @@
       </button>
     </div>
 
-    <!-- Radial Web Skill Tree Overlay -->
-    <section id="tree-overlay" hidden aria-label="网状技能树">
+    <!-- Single-Screen Responsive Radial Skill Tree (no buggy drag/zoom canvas) -->
+    <section id="tree-overlay" hidden aria-label="15 节点网状技能树">
       <div class="tree-shell">
         <div class="tree-header">
           <div class="summary-group">
@@ -75,15 +115,23 @@
           <div class="tree-actions-top">
             <button id="btn-double-run" class="bonus-btn" type="button" hidden>✦ 2X 本局碎片 (Demo)</button>
             <button id="btn-trial-laser" class="bonus-btn bonus-amber" type="button" hidden>⌖ 免费试用 2 座激光塔</button>
+            <button id="btn-tree-chill" class="ghost-btn" type="button">模式：标准</button>
             <button id="btn-reset-save" class="ghost-btn" type="button" title="重置存档">重置存档</button>
           </div>
         </div>
 
-        <div class="branch-legend" aria-hidden="true">
-          <span><i style="background:#22E5FF"></i>手动增强</span>
-          <span><i style="background:#FF9F1C"></i>物理自动化</span>
-          <span><i style="background:#FF2E93"></i>经济生态</span>
-          <span><i style="background:#FFD700"></i>续航爆发</span>
+        <div class="tree-legend-row" aria-hidden="true">
+          <div class="branch-legend">
+            <span><i style="background:#22E5FF"></i>手动增强</span>
+            <span><i style="background:#FF9F1C"></i>物理自动化</span>
+            <span><i style="background:#FF2E93"></i>经济生态</span>
+            <span><i style="background:#FFD700"></i>续航爆发</span>
+          </div>
+          <div class="state-legend">
+            <span class="st-dot st-afford">可买高亮</span>
+            <span class="st-dot st-max">★ 已满级</span>
+            <span class="st-dot st-lock">🔒 未解锁</span>
+          </div>
         </div>
 
         <div id="tree-viewport">
@@ -97,8 +145,9 @@
               <div class="insp-title-row">
                 <strong id="insp-name">Core Pulse · 核心脉冲</strong>
                 <span id="insp-level">Lv.0 / 5</span>
+                <span id="insp-status" class="insp-status">可升级</span>
               </div>
-              <p id="insp-desc">基础光环伤害 +5/级</p>
+              <p id="insp-desc">脉冲基础伤害跃升</p>
               <p id="insp-next" class="insp-next"></p>
             </div>
             <button id="btn-buy-node" class="buy-btn" type="button">升级 ◆ 5</button>
