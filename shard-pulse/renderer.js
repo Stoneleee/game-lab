@@ -58,8 +58,8 @@ export class ArenaRenderer {
       }
     }
 
-    // Screen shake transform (disabled in Reduced FX)
-    if (!reduced && sim.shake > 0.15) {
+    // Screen shake transform (disabled in Reduced FX or while paused)
+    if (!reduced && !sim.paused && sim.shake > 0.15) {
       const sx = (Math.random() - 0.5) * sim.shake * 1.3;
       const sy = (Math.random() - 0.5) * sim.shake * 1.3;
       ctx.translate(sx, sy);

@@ -109,7 +109,9 @@ export class ShardPulseSim {
 
     // Active run state
     this.phase = 'arena'; // 'arena' | 'tree' | 'overtime_prompt'
+    this._pauseReasons = new Set();
     this.paused = false;
+    this.inRunTreeOpen = false;
     this.onboarding = 'wait_move'; // 'wait_move' | 'first_hit' | 'done'
     this.guideShapeId = null;
     this.timerStarted = false;
@@ -123,6 +125,7 @@ export class ShardPulseSim {
     this.overdriveCharge = 0;
     this.overdriveTimer = 0;
     this.overtimeUsedThisRun = false;
+    this.settlementSeq = 0;
     this.lastRunDoubled = false;
     this.lastRunSummary = null;
 
@@ -185,12 +188,49 @@ export class ShardPulseSim {
     this.events.onSettingsChange?.({ ...this.settings });
   }
 
-  setPaused(paused) {
+  setPauseReason(reason, active) {
     if (this.phase !== 'arena') {
+      this._pauseReasons.clear();
       this.paused = false;
-      return;
+      return false;
     }
-    this.paused = Boolean(paused);
+    if (active) {
+      this._pauseReasons.add(reason);
+    } else {
+      this._pauseReasons.delete(reason);
+    }
+    this.paused = this._pauseReasons.size > 0;
+    return this.paused;
+  }
+
+  isPausedBy(reason) {
+    return this._pauseReasons.has(reason);
+  }
+
+  setPaused(paused, reason = 'manual') {
+    this.setPauseReason(reason, Boolean(paused));
+  }
+
+  openInRunSkillTree() {
+    if (this.phase !== 'arena') return false;
+    this.inRunTreeOpen = true;
+    this.setPauseReason('tree', true);
+    return true;
+  }
+
+  closeInRunSkillTree() {
+    if (!this.inRunTreeOpen) return false;
+    this.inRunTreeOpen = false;
+    this.setPauseReason('tree', false);
+    return true;
+  }
+
+  hasRealPlay() {
+    if (this.timerStarted || this.runShards > 0 || this.runKills > 0) return true;
+    for (let i = 0; i < MAX_PICKUPS; i++) {
+      if (this.pickups[i].active) return true;
+    }
+    return false;
   }
 
   getAffordableCount() {
@@ -280,6 +320,8 @@ export class ShardPulseSim {
       this.settings.muted = Boolean(data.settings.muted);
     }
 
+    this.lastRunDoubled = false;
+    this.lastRunSummary = null;
     this.stats = computeStats(this.levels, { chillMode: this.settings.chillMode });
     this.startRun(this.runCount === 0);
     return true;
@@ -295,11 +337,15 @@ export class ShardPulseSim {
     this.demoCompleteShown = false;
     this.endlessMode = false;
     this.trialLaserRuns = 0;
+    this.settlementSeq = 0;
+    this.lastRunDoubled = false;
+    this.lastRunSummary = null;
     this.stats = computeStats(this.levels, { chillMode: this.settings.chillMode });
     this.startRun(true);
   }
 
   buySkill(id) {
+    if (this.inRunTreeOpen) return false;
     const lv = this.levels[id] || 0;
     if (!isSkillUnlocked(id, this.levels)) return false;
     const cost = getSkillCost(id, lv);
@@ -316,20 +362,33 @@ export class ShardPulseSim {
   }
 
   canOfferDoubleRun() {
-    if (this.lastRunDoubled || !this.lastRunSummary || this.lastRunSummary.shards <= 0) return false;
+    if (this.phase !== 'tree' || this.inRunTreeOpen) return false;
+    const summary = this.lastRunSummary;
+    if (!summary || summary.doubleClaimed || this.lastRunDoubled) return false;
+    const snapshot = summary.baseShards;
+    if (!Number.isFinite(snapshot) || snapshot <= 0) return false;
     const avg =
       this.recentRuns.length > 1
         ? this.recentRuns.slice(0, -1).reduce((a, b) => a + b, 0) / (this.recentRuns.length - 1)
         : 0;
-    return this.lastRunSummary.isNewBest || (avg > 0 && this.lastRunSummary.shards >= avg * 1.5);
+    return summary.isNewBest || (avg > 0 && snapshot >= avg * 1.5);
+  }
+
+  getDoubleRunPayout() {
+    if (!this.canOfferDoubleRun()) return 0;
+    return this.lastRunSummary.baseShards;
   }
 
   applyDoubleRun() {
-    if (!this.lastRunSummary || this.lastRunDoubled) return 0;
-    const bonus = this.lastRunSummary.shards;
+    if (this.phase !== 'tree' || this.inRunTreeOpen) return 0;
+    const summary = this.lastRunSummary;
+    if (!summary || summary.doubleClaimed || this.lastRunDoubled) return 0;
+    const bonus = summary.baseShards;
+    if (!Number.isFinite(bonus) || bonus <= 0) return 0;
     this.shards += bonus;
     this.lifetimeShards += bonus;
-    this.lastRunSummary.shards += bonus;
+    summary.shards = bonus * 2;
+    summary.doubleClaimed = true;
     this.lastRunDoubled = true;
     this._checkDemoComplete();
     return bonus;
@@ -344,6 +403,9 @@ export class ShardPulseSim {
   grantOvertime(seconds = 15) {
     if (this.phase !== 'overtime_prompt') return false;
     this.phase = 'arena';
+    this._pauseReasons.clear();
+    this.paused = false;
+    this.inRunTreeOpen = false;
     this.overtimeUsedThisRun = true;
     this.timeLeft = seconds;
     this.maxTime = Math.max(this.maxTime, seconds);
@@ -361,7 +423,9 @@ export class ShardPulseSim {
       chillMode: this.settings.chillMode,
     });
     this.phase = 'arena';
+    this._pauseReasons.clear();
     this.paused = false;
+    this.inRunTreeOpen = false;
     this.timerStarted = false;
     this.timerFlash = 0;
     this.onboarding = isInitialZeroTutorial || this.runCount === 0 ? 'wait_move' : 'done';
@@ -472,8 +536,19 @@ export class ShardPulseSim {
   }
 
   endRun(early = false) {
-    if (this.phase !== 'arena' && this.phase !== 'overtime_prompt') return;
+    if (this.phase !== 'arena' && this.phase !== 'overtime_prompt') return false;
+
+    // Never record or settle a run that has no real play (e.g., intro/tutorial abort)
+    if (!this.hasRealPlay()) {
+      this.inRunTreeOpen = false;
+      this._pauseReasons.delete('tree');
+      this.paused = this._pauseReasons.size > 0;
+      return false;
+    }
+
+    this._pauseReasons.clear();
     this.paused = false;
+    this.inRunTreeOpen = false;
 
     // Auto-collect every active shard pickup so zero shards are ever lost
     for (let i = 0; i < MAX_PICKUPS; i++) {
@@ -484,13 +559,19 @@ export class ShardPulseSim {
     }
 
     this.runCount++;
-    const isNewBest = this.runShards > this.bestRunShards && this.runShards > 0;
-    if (isNewBest) this.bestRunShards = this.runShards;
-    this.recentRuns.push(this.runShards);
+    const settledShards = Math.floor(this.runShards);
+    const isNewBest = settledShards > this.bestRunShards && settledShards > 0;
+    if (isNewBest) this.bestRunShards = settledShards;
+    this.recentRuns.push(settledShards);
     if (this.recentRuns.length > 8) this.recentRuns.shift();
 
+    this.settlementSeq++;
+    this.lastRunDoubled = false;
     this.lastRunSummary = {
-      shards: this.runShards,
+      settlementId: this.settlementSeq,
+      baseShards: settledShards,
+      shards: settledShards,
+      doubleClaimed: false,
       kills: this.runKills,
       isNewBest,
       early,
@@ -499,6 +580,7 @@ export class ShardPulseSim {
     this.phase = 'tree';
     this.events.onRoundEnd?.(this.lastRunSummary);
     this._checkDemoComplete();
+    return true;
   }
 
   _checkDemoComplete() {

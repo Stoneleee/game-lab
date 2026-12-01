@@ -206,6 +206,21 @@ body {
   color: var(--danger);
 }
 
+.metric-timer.paused {
+  border-color: rgba(255, 159, 28, 0.72);
+  box-shadow: 0 0 12px rgba(255, 159, 28, 0.25);
+}
+
+.metric-timer.paused .metric-label {
+  color: var(--amber);
+}
+
+#btn-pause[aria-pressed='true'] {
+  border-color: rgba(255, 159, 28, 0.78);
+  color: var(--amber);
+  background: rgba(255, 159, 28, 0.14);
+}
+
 .metric-shards strong {
   color: var(--cyan);
 }
@@ -252,11 +267,49 @@ body {
   gap: 10px;
 }
 
+.set-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
 .set-title {
   font-size: 13px;
   font-weight: 800;
   letter-spacing: 0.04em;
   color: #e6f3ff;
+}
+
+.set-close-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-elevated);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.set-close-btn:hover {
+  color: var(--text);
+  border-color: rgba(34, 229, 255, 0.55);
+}
+
+.set-pause-note {
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: rgba(255, 159, 28, 0.14);
+  border: 1px solid rgba(255, 159, 28, 0.42);
+  color: #ffd180;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
 }
 
 .set-row {
@@ -445,6 +498,23 @@ body {
   flex-wrap: wrap;
 }
 
+.settle-btn {
+  padding: 8px 13px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 77, 109, 0.58);
+  background: rgba(255, 77, 109, 0.14);
+  color: #ff8aa0;
+  font-weight: 700;
+  font-size: 13px;
+  cursor: pointer;
+  transition: transform 0.12s ease, filter 0.15s ease;
+}
+
+.settle-btn:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.12);
+}
+
 .bonus-btn {
   padding: 8px 13px;
   border-radius: 10px;
@@ -463,9 +533,14 @@ body {
   color: var(--amber);
 }
 
-.bonus-btn:hover {
+.bonus-btn:hover:not(:disabled) {
   transform: translateY(-1px);
   filter: brightness(1.12);
+}
+
+.bonus-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .ghost-btn {
@@ -906,13 +981,34 @@ body {
 /* Mobile Portrait Responsive */
 @media (max-width: 720px) {
   #hud {
+    flex-wrap: wrap;
+    row-gap: 6px;
     padding: max(10px, env(safe-area-inset-top)) 10px 8px;
+  }
+  .hud-left,
+  .hud-right {
+    gap: 6px;
+  }
+  .hud-center {
+    order: 3;
+    width: 100%;
+    justify-content: center;
+    gap: 6px;
   }
   .brand-sub {
     display: none;
   }
   .brand h1 {
     font-size: 13px;
+  }
+  .icon-btn {
+    width: 36px;
+    height: 36px;
+  }
+  .hud-btn {
+    height: 36px;
+    padding: 0 10px;
+    font-size: 12px;
   }
   .metric {
     min-width: 58px;

@@ -172,3 +172,200 @@ test('15-run full progression audit verifies Run 1 >= 20 shards and Demo Complet
     `15 runs should reach ${DEMO_SHARD_GOAL} lifetime shards, got ${snapshots[15].lifetime}`
   );
 });
+
+test('Mid-run skill tree view pauses run without settling and preserves timer/state until explicit settle', () => {
+  const sim = new ShardPulseSim({ width: 960, height: 640, rng: makeDeterministicRng(11) });
+
+  // Play enough to trigger first hit, kill at least one shape, and earn shards
+  for (let i = 0; i < 120; i++) {
+    if (sim.shapes.length > 0) {
+      sim.setCursor(sim.shapes[0].x, sim.shapes[0].y, true);
+    }
+    sim.step(1 / 30);
+  }
+  assert.equal(sim.phase, 'arena');
+  assert.equal(sim.timerStarted, true);
+  assert.ok(sim.runShards > 0, 'Expected earned shards mid-run');
+  assert.equal(sim.runCount, 0);
+
+  const timeBefore = sim.timeLeft;
+  const runShardsBefore = sim.runShards;
+  const killsBefore = sim.runKills;
+  const shapesBefore = sim.shapes.length;
+
+  // Open skill tree mid-run: must freeze arena and NOT settle
+  assert.equal(sim.openInRunSkillTree(), true);
+  assert.equal(sim.phase, 'arena');
+  assert.equal(sim.inRunTreeOpen, true);
+  assert.equal(sim.paused, true);
+  assert.equal(sim.runCount, 0);
+  assert.equal(sim.lastRunSummary, null);
+  assert.equal(sim.canOfferDoubleRun(), false);
+  assert.equal(sim.buySkill('C0'), false, 'Mid-run skill tree preview must not buy before settlement');
+
+  // Stepping while tree is open must not advance timer or state
+  for (let i = 0; i < 120; i++) sim.step(1 / 60);
+  assert.equal(sim.timeLeft, timeBefore);
+  assert.equal(sim.runShards, runShardsBefore);
+  assert.equal(sim.runKills, killsBefore);
+  assert.equal(sim.shapes.length, shapesBefore);
+
+  // Close mid-run skill tree: run resumes cleanly from preserved timer
+  assert.equal(sim.closeInRunSkillTree(), true);
+  assert.equal(sim.inRunTreeOpen, false);
+  assert.equal(sim.paused, false);
+  assert.equal(sim.phase, 'arena');
+  sim.step(0.05);
+  assert.ok(sim.timeLeft < timeBefore, 'Timer should resume after closing mid-run skill tree');
+
+  // Explicit settle action ends and records Game 1
+  assert.equal(sim.endRun(true), true);
+  assert.equal(sim.phase, 'tree');
+  assert.equal(sim.runCount, 1);
+  assert.ok(sim.lastRunSummary && sim.lastRunSummary.baseShards >= runShardsBefore);
+});
+
+test('Intro/tutorial skill tree view and empty-run abort do not record Game 1', () => {
+  const sim = new ShardPulseSim({ width: 960, height: 640, rng: makeDeterministicRng(13) });
+  assert.equal(sim.runCount, 0);
+  assert.equal(sim.onboarding, 'wait_move');
+  assert.equal(sim.timerStarted, false);
+  assert.equal(sim.hasRealPlay(), false);
+
+  // Opening and closing skill tree during intro must not count a run
+  assert.equal(sim.openInRunSkillTree(), true);
+  for (let i = 0; i < 60; i++) sim.step(1 / 60);
+  assert.equal(sim.runCount, 0);
+  assert.equal(sim.lastRunSummary, null);
+  assert.equal(sim.recentRuns.length, 0);
+
+  assert.equal(sim.closeInRunSkillTree(), true);
+  assert.equal(sim.phase, 'arena');
+  assert.equal(sim.onboarding, 'wait_move');
+  assert.equal(sim.timerStarted, false);
+  assert.equal(sim.timeLeft, 30);
+
+  // Aborting an unstarted tutorial run via endRun(true) must not record Game 1
+  assert.equal(sim.endRun(true), false);
+  assert.equal(sim.phase, 'arena');
+  assert.equal(sim.runCount, 0);
+  assert.equal(sim.recentRuns.length, 0);
+  assert.equal(sim.lastRunSummary, null);
+
+  // After real play begins, settling genuinely counts as Game 1
+  sim.setCursor(sim.shapes[0].x, sim.shapes[0].y, true);
+  sim.step(0.05);
+  assert.equal(sim.hasRealPlay(), true);
+  assert.equal(sim.endRun(true), true);
+  assert.equal(sim.phase, 'tree');
+  assert.equal(sim.runCount, 1);
+});
+
+test('Manual pause and settings pause freeze the timer independently and compose cleanly', () => {
+  const sim = new ShardPulseSim({ width: 960, height: 640, rng: makeDeterministicRng(17) });
+  sim.setCursor(sim.shapes[0].x, sim.shapes[0].y, true);
+  sim.step(0.05);
+  assert.equal(sim.timerStarted, true);
+
+  // Manual pause freezes timer
+  const t1 = sim.timeLeft;
+  sim.setPauseReason('manual', true);
+  assert.equal(sim.paused, true);
+  for (let i = 0; i < 60; i++) sim.step(1 / 60);
+  assert.equal(sim.timeLeft, t1, 'Manual pause must freeze countdown');
+  sim.setPauseReason('manual', false);
+  assert.equal(sim.paused, false);
+  sim.step(0.05);
+  assert.ok(sim.timeLeft < t1, 'Timer must resume after clearing manual pause');
+
+  // Settings panel freezes timer
+  const t2 = sim.timeLeft;
+  sim.setPauseReason('settings', true);
+  assert.equal(sim.paused, true);
+  for (let i = 0; i < 60; i++) sim.step(1 / 60);
+  assert.equal(sim.timeLeft, t2, 'Opening settings must freeze countdown');
+
+  // Overlapping pause reasons: clearing settings while manual pause is active must stay paused
+  sim.setPauseReason('manual', true);
+  sim.setPauseReason('settings', false);
+  assert.equal(sim.paused, true);
+  for (let i = 0; i < 30; i++) sim.step(1 / 60);
+  assert.equal(sim.timeLeft, t2, 'Clearing settings must not unfreeze an active manual pause');
+
+  sim.setPauseReason('manual', false);
+  assert.equal(sim.paused, false);
+  sim.step(0.05);
+  assert.ok(sim.timeLeft < t2, 'Timer must resume once all pause reasons are cleared');
+});
+
+test('2X shards doubles the immutable settlement snapshot regardless of post-settlement spending and blocks double grants', () => {
+  const sim = new ShardPulseSim({ width: 960, height: 640, rng: makeDeterministicRng(29) });
+
+  // Run 1: play until we have enough shards to buy multiple upgrades
+  let steps = 0;
+  while (sim.phase === 'arena' && steps < 2000) {
+    if (sim.shapes.length > 0) sim.setCursor(sim.shapes[0].x, sim.shapes[0].y, true);
+    sim.step(1 / 30);
+    steps++;
+  }
+  if (sim.phase === 'overtime_prompt') sim.endRun(false);
+  assert.equal(sim.phase, 'tree');
+
+  const settledRunShards = sim.lastRunSummary.baseShards;
+  assert.ok(settledRunShards >= 20, `Expected >= 20 shards in Run 1, got ${settledRunShards}`);
+  assert.equal(sim.canOfferDoubleRun(), true);
+  assert.equal(sim.getDoubleRunPayout(), settledRunShards);
+
+  // Spend shards after settlement before claiming 2X
+  assert.equal(sim.buySkill('C0'), true); // -5
+  assert.equal(sim.buySkill('B1'), true); // -15
+  const walletAfterSpend = sim.shards;
+  assert.equal(walletAfterSpend, settledRunShards - 20);
+
+  // 2X payout must still match the pre-spend settlement snapshot, NOT post-spend wallet
+  assert.equal(sim.getDoubleRunPayout(), settledRunShards);
+  const bonus = sim.applyDoubleRun();
+  assert.equal(bonus, settledRunShards);
+  assert.equal(sim.shards, walletAfterSpend + settledRunShards);
+  assert.equal(sim.lifetimeShards, settledRunShards * 2);
+  assert.equal(sim.lastRunSummary.doubleClaimed, true);
+  assert.equal(sim.canOfferDoubleRun(), false);
+
+  // Second 2X claim for the same settlement must be rejected
+  assert.equal(sim.applyDoubleRun(), 0);
+  assert.equal(sim.shards, walletAfterSpend + settledRunShards);
+
+  // Carryover wallet test: Run 2 starts with leftover wallet shards, earns more, spends, then claims 2X
+  sim.shards = 200; // pre-run carryover wallet
+  sim.startRun(false);
+  // Previous settlement cannot be claimed during a new run
+  assert.equal(sim.canOfferDoubleRun(), false);
+  assert.equal(sim.applyDoubleRun(), 0);
+
+  steps = 0;
+  while (sim.phase === 'arena' && steps < 2500) {
+    if (sim.shapes.length > 0) sim.setCursor(sim.shapes[0].x, sim.shapes[0].y, true);
+    sim.step(1 / 30);
+    steps++;
+  }
+  if (sim.phase === 'overtime_prompt') sim.endRun(false);
+  assert.equal(sim.phase, 'tree');
+
+  const run2Snapshot = sim.lastRunSummary.baseShards;
+  assert.ok(run2Snapshot > 0);
+  const walletBeforeRun2Spend = sim.shards;
+  assert.equal(walletBeforeRun2Spend, 200 + run2Snapshot);
+
+  // Spend heavily from wallet (more than carryover or run earnings)
+  sim.buySkill('C0');
+  sim.buySkill('A1');
+  sim.buySkill('E1');
+  const walletAfterRun2Spend = sim.shards;
+  assert.ok(walletAfterRun2Spend < walletBeforeRun2Spend);
+
+  // 2X payout must equal Run 2's snapshot only (not carryover + run, not post-spend wallet)
+  const bonus2 = sim.applyDoubleRun();
+  assert.equal(bonus2, run2Snapshot);
+  assert.equal(sim.shards, walletAfterRun2Spend + run2Snapshot);
+  assert.equal(sim.applyDoubleRun(), 0);
+});

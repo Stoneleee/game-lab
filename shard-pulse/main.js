@@ -13,6 +13,7 @@ import {
 const SAVE_KEY = 'gl.shard-pulse.v1';
 
 const canvas = document.getElementById('arena-canvas');
+const hudTimerLabel = document.getElementById('hud-timer-label');
 const hudTimer = document.getElementById('hud-timer');
 const timerBox = document.getElementById('timer-box');
 const hudRunShards = document.getElementById('hud-run-shards');
@@ -22,14 +23,19 @@ const odFill = document.getElementById('od-fill');
 const modePill = document.getElementById('mode-pill');
 const btnCashout = document.getElementById('btn-cashout');
 const hudUpgradeBadge = document.getElementById('hud-upgrade-badge');
+const btnPause = document.getElementById('btn-pause');
 const btnSettings = document.getElementById('btn-settings');
 const settingsPopover = document.getElementById('settings-popover');
+const btnCloseSettings = document.getElementById('btn-close-settings');
+const setPauseNote = document.getElementById('set-pause-note');
 const optChill = document.getElementById('opt-chill');
 const optHideNumbers = document.getElementById('opt-hide-numbers');
 const optReducedFx = document.getElementById('opt-reduced-fx');
 const btnMute = document.getElementById('btn-mute');
 
 const pauseOverlay = document.getElementById('pause-overlay');
+const pauseTitle = document.getElementById('pause-title');
+const pauseDesc = document.getElementById('pause-desc');
 const btnResume = document.getElementById('btn-resume');
 
 const overtimeBanner = document.getElementById('overtime-banner');
@@ -41,6 +47,7 @@ const summaryPb = document.getElementById('summary-pb');
 const summaryRunShards = document.getElementById('summary-run-shards');
 const treeTotalShards = document.getElementById('tree-total-shards');
 const treeGoalPct = document.getElementById('tree-goal-pct');
+const btnSettleRun = document.getElementById('btn-settle-run');
 const btnDoubleRun = document.getElementById('btn-double-run');
 const btnTrialLaser = document.getElementById('btn-trial-laser');
 const btnTreeChill = document.getElementById('btn-tree-chill');
@@ -55,6 +62,8 @@ const inspDesc = document.getElementById('insp-desc');
 const inspNext = document.getElementById('insp-next');
 const btnBuyNode = document.getElementById('btn-buy-node');
 const btnPlayAgain = document.getElementById('btn-play-again');
+const playAgainText = document.getElementById('play-again-text');
+const playAgainKey = document.getElementById('play-again-key');
 
 const completeModal = document.getElementById('complete-modal');
 const completeBody = document.getElementById('complete-body');
@@ -66,6 +75,17 @@ const renderer = new ArenaRenderer(canvas);
 
 let selectedNodeId = 'C0';
 let overtimeDismissTimer = null;
+let doubleClaimPending = false;
+
+function scheduleOvertimeDismiss() {
+  clearTimeout(overtimeDismissTimer);
+  overtimeDismissTimer = setTimeout(() => {
+    if (sim.phase === 'overtime_prompt' && settingsPopover.hidden) {
+      overtimeBanner.hidden = true;
+      sim.endRun(false);
+    }
+  }, 2200);
+}
 
 function formatNum(n) {
   if (n >= 1000000) return `${(n / 1000000).toFixed(2)}M`;
@@ -106,27 +126,28 @@ const sim = new ShardPulseSim({
     onSettingsChange(settings) {
       syncSettingsUI(settings);
       saveGame();
+      updateHud();
       if (!treeOverlay.hidden) renderSkillTree();
     },
     onOvertimeOffer() {
       overtimeBanner.hidden = false;
-      clearTimeout(overtimeDismissTimer);
-      overtimeDismissTimer = setTimeout(() => {
-        if (sim.phase === 'overtime_prompt') {
-          overtimeBanner.hidden = true;
-          sim.endRun(false);
-        }
-      }, 2200);
+      if (settingsPopover.hidden) {
+        scheduleOvertimeDismiss();
+      }
     },
     onRoundEnd() {
       overtimeBanner.hidden = true;
       pauseOverlay.hidden = true;
       settingsPopover.hidden = true;
+      btnSettings.setAttribute('aria-expanded', 'false');
+      setPauseNote.hidden = true;
+      doubleClaimPending = false;
       clearTimeout(overtimeDismissTimer);
       PlatformSDK.gameplayStop();
       sound.playRoundEnd();
       saveGame();
       openSkillTree();
+      updateHud();
     },
     onDemoComplete(info) {
       PlatformSDK.happytime();
@@ -176,20 +197,110 @@ function handleResize() {
   renderer.render(sim);
 }
 
+function pauseGame(reason = 'manual') {
+  if (sim.phase !== 'arena') return;
+  if (reason === 'visibility' && (!sim.timerStarted || sim.inRunTreeOpen)) return;
+
+  const wasPaused = sim.paused;
+  sim.setPauseReason(reason, true);
+
+  if (!settingsPopover.hidden) {
+    settingsPopover.hidden = true;
+    btnSettings.setAttribute('aria-expanded', 'false');
+    setPauseNote.hidden = true;
+    sim.setPauseReason('settings', false);
+  }
+
+  if (!wasPaused && sim.timerStarted) {
+    PlatformSDK.gameplayStop();
+  }
+
+  if (reason === 'visibility') {
+    pauseTitle.textContent = '已自动暂停';
+    pauseDesc.textContent = '切回标签页后不会消耗倒计时 · 点击继续或按 Esc 恢复本局';
+  } else {
+    pauseTitle.textContent = '已暂停';
+    pauseDesc.textContent = '倒计时已冻结，不会在后台消耗时间 · 点击继续或按 Esc 恢复本局';
+  }
+
+  pauseOverlay.hidden = false;
+  updateHud();
+}
+
 function pauseForVisibility() {
   saveGame();
-  if (sim.phase === 'arena' && sim.timerStarted && !sim.paused) {
-    sim.setPaused(true);
-    PlatformSDK.gameplayStop();
-    pauseOverlay.hidden = false;
+  if (sim.phase === 'arena' && sim.timerStarted && !sim.inRunTreeOpen && !sim.isPausedBy('manual')) {
+    pauseGame('visibility');
   }
 }
 
 function resumeFromPause() {
-  if (!sim.paused) return;
-  sim.setPaused(false);
+  const hadOverlayPause = sim.isPausedBy('manual') || sim.isPausedBy('visibility');
+  sim.setPauseReason('manual', false);
+  sim.setPauseReason('visibility', false);
   pauseOverlay.hidden = true;
-  if (sim.timerStarted) PlatformSDK.gameplayStart();
+  if (hadOverlayPause && !sim.paused && sim.phase === 'arena' && sim.timerStarted) {
+    PlatformSDK.gameplayStart();
+  }
+  updateHud();
+}
+
+function setSettingsOpen(open) {
+  const isOpen = Boolean(open);
+  settingsPopover.hidden = !isOpen;
+  btnSettings.setAttribute('aria-expanded', String(isOpen));
+  setPauseNote.hidden = !(isOpen && sim.phase === 'arena');
+
+  if (sim.phase === 'arena') {
+    const wasPaused = sim.paused;
+    sim.setPauseReason('settings', isOpen);
+    if (isOpen && !wasPaused && sim.timerStarted) {
+      PlatformSDK.gameplayStop();
+    } else if (!isOpen && wasPaused && !sim.paused && sim.timerStarted) {
+      PlatformSDK.gameplayStart();
+    }
+  } else if (sim.phase === 'overtime_prompt') {
+    if (isOpen) {
+      clearTimeout(overtimeDismissTimer);
+    } else {
+      scheduleOvertimeDismiss();
+    }
+  }
+  updateHud();
+}
+
+function openInRunSkillTree() {
+  if (sim.phase !== 'arena') return;
+  const wasPaused = sim.paused;
+  sim.openInRunSkillTree();
+
+  if (!settingsPopover.hidden) {
+    settingsPopover.hidden = true;
+    btnSettings.setAttribute('aria-expanded', 'false');
+    setPauseNote.hidden = true;
+    sim.setPauseReason('settings', false);
+  }
+  if (!pauseOverlay.hidden) {
+    pauseOverlay.hidden = true;
+    sim.setPauseReason('manual', false);
+    sim.setPauseReason('visibility', false);
+  }
+
+  if (!wasPaused && sim.timerStarted) {
+    PlatformSDK.gameplayStop();
+  }
+  openSkillTree();
+  updateHud();
+}
+
+function closeInRunSkillTree() {
+  if (!sim.inRunTreeOpen) return;
+  sim.closeInRunSkillTree();
+  treeOverlay.hidden = true;
+  if (!sim.paused && sim.phase === 'arena' && sim.timerStarted) {
+    PlatformSDK.gameplayStart();
+  }
+  updateHud();
 }
 
 // Visibility / Blur auto-pause + silent persistence on pagehide/beforeunload
@@ -227,11 +338,11 @@ canvas.addEventListener('pointermove', (e) => {
 
 canvas.addEventListener('pointerdown', (e) => {
   sound.unlock();
-  settingsPopover.hidden = true;
-  btnSettings.setAttribute('aria-expanded', 'false');
-  if (sim.paused) {
-    resumeFromPause();
+  if (!settingsPopover.hidden) {
+    setSettingsOpen(false);
+    return;
   }
+  if (sim.paused) return;
   canvas.setPointerCapture?.(e.pointerId);
   sim.setCursorDown(true);
   updatePointer(e);
@@ -244,26 +355,44 @@ canvas.addEventListener('pointerleave', (e) => {
 });
 
 // HUD Controls
-btnCashout.addEventListener('click', () => {
+btnCashout.addEventListener('click', (e) => {
+  e.stopPropagation();
   sound.unlock();
-  settingsPopover.hidden = true;
   if (sim.phase === 'arena') {
-    sim.endRun(true);
+    openInRunSkillTree();
+  }
+});
+
+btnPause.addEventListener('click', (e) => {
+  e.stopPropagation();
+  sound.unlock();
+  if (sim.phase !== 'arena') return;
+  if (sim.isPausedBy('manual') || sim.isPausedBy('visibility')) {
+    resumeFromPause();
+  } else {
+    pauseGame('manual');
   }
 });
 
 btnSettings.addEventListener('click', (e) => {
   e.stopPropagation();
   sound.unlock();
-  const open = settingsPopover.hidden;
-  settingsPopover.hidden = !open;
-  btnSettings.setAttribute('aria-expanded', String(open));
+  setSettingsOpen(settingsPopover.hidden);
+});
+
+btnCloseSettings.addEventListener('click', (e) => {
+  e.stopPropagation();
+  sound.unlock();
+  setSettingsOpen(false);
 });
 
 document.addEventListener('click', (e) => {
-  if (!settingsPopover.hidden && !settingsPopover.contains(e.target) && e.target !== btnSettings) {
-    settingsPopover.hidden = true;
-    btnSettings.setAttribute('aria-expanded', 'false');
+  if (
+    !settingsPopover.hidden &&
+    !settingsPopover.contains(e.target) &&
+    !btnSettings.contains(e.target)
+  ) {
+    setSettingsOpen(false);
   }
 });
 
@@ -311,6 +440,7 @@ function openSkillTree() {
 
 function closeSkillTreeAndPlay() {
   treeOverlay.hidden = true;
+  doubleClaimPending = false;
   sim.startRun(false);
   updateHud();
 }
@@ -323,16 +453,44 @@ function nodeToPct(pos) {
 }
 
 function renderSkillTree(justBoughtId = null) {
-  const summary = sim.lastRunSummary || { shards: 0, kills: 0, isNewBest: false };
-  summaryRunLabel.textContent = `第 ${Math.max(1, sim.runCount)} 局结算`;
-  summaryPb.hidden = !summary.isNewBest;
-  summaryRunShards.textContent = `+${formatNum(summary.shards)}`;
+  const isMidRun = sim.inRunTreeOpen && sim.phase === 'arena';
+  const hasRealPlay = sim.hasRealPlay();
+  const summary = sim.lastRunSummary || { shards: 0, baseShards: 0, kills: 0, isNewBest: false, doubleClaimed: false };
+
+  if (isMidRun) {
+    summaryRunLabel.textContent = hasRealPlay
+      ? `技能树预览 · 本局进行中（剩余 ${sim.timeLeft.toFixed(1)}s）`
+      : '技能树预览 · 尚未开局';
+    summaryPb.hidden = true;
+    summaryRunShards.textContent = `+${formatNum(sim.runShards)}`;
+    btnSettleRun.hidden = !hasRealPlay;
+    btnDoubleRun.hidden = true;
+    btnTrialLaser.hidden = true;
+    playAgainText.textContent = hasRealPlay ? '继续本局 · RESUME' : '返回竞技场 · BACK';
+    playAgainKey.textContent = 'ESC';
+  } else {
+    summaryRunLabel.textContent = `第 ${Math.max(1, sim.runCount)} 局结算`;
+    summaryPb.hidden = !summary.isNewBest;
+    summaryRunShards.textContent = summary.doubleClaimed
+      ? `+${formatNum(summary.shards)} (2X)`
+      : `+${formatNum(summary.shards)}`;
+    btnSettleRun.hidden = true;
+
+    const doublePayout = sim.getDoubleRunPayout();
+    btnDoubleRun.hidden = doublePayout <= 0;
+    if (doublePayout > 0) {
+      btnDoubleRun.textContent = `✦ 2X 本局碎片 (+${formatNum(doublePayout)} ◆ · Demo)`;
+    }
+    btnDoubleRun.disabled = doubleClaimPending;
+
+    btnTrialLaser.hidden = (sim.levels.B4 || 0) > 0 || sim.trialLaserRuns > 0 || sim.runCount < 2;
+    playAgainText.textContent = 'PLAY AGAIN · 再来一局';
+    playAgainKey.textContent = 'SPACE';
+  }
+
   treeTotalShards.textContent = formatNum(sim.shards);
   const pct = Math.min(100, Math.floor((sim.lifetimeShards / DEMO_SHARD_GOAL) * 100));
   treeGoalPct.textContent = `${pct}%`;
-
-  btnDoubleRun.hidden = !sim.canOfferDoubleRun();
-  btnTrialLaser.hidden = (sim.levels.B4 || 0) > 0 || sim.trialLaserRuns > 0 || sim.runCount < 2;
 
   const svgLines = [];
   for (const node of SKILL_NODES) {
@@ -395,7 +553,7 @@ function renderSkillTree(justBoughtId = null) {
     btn.addEventListener('click', () => {
       sound.unlock();
       selectedNodeId = node.id;
-      if (affordable) {
+      if (!isMidRun && affordable) {
         sim.buySkill(node.id);
       } else {
         renderSkillTree();
@@ -419,6 +577,7 @@ function renderSkillTree(justBoughtId = null) {
 }
 
 function updateInspector() {
+  const isMidRun = sim.inRunTreeOpen && sim.phase === 'arena';
   const node = SKILL_MAP[selectedNodeId] || SKILL_NODES[0];
   const lv = sim.levels[node.id] || 0;
   const unlocked = isSkillUnlocked(node.id, sim.levels);
@@ -447,9 +606,15 @@ function updateInspector() {
     const shortfall = Math.max(0, cost - sim.shards);
     inspNext.textContent = `当前：${node.currentText(lv)}  →  下级：${node.nextEffect(lv)}`;
     if (shortfall === 0) {
-      inspStatus.textContent = '可立即升级';
-      btnBuyNode.textContent = `升级 ◆ ${formatNum(cost)}`;
-      btnBuyNode.disabled = false;
+      if (isMidRun) {
+        inspStatus.textContent = '结算后可升级';
+        btnBuyNode.textContent = `结算后可升 ◆ ${formatNum(cost)}`;
+        btnBuyNode.disabled = true;
+      } else {
+        inspStatus.textContent = '可立即升级';
+        btnBuyNode.textContent = `升级 ◆ ${formatNum(cost)}`;
+        btnBuyNode.disabled = false;
+      }
     } else {
       inspStatus.textContent = `还差 ${formatNum(shortfall)} ◆`;
       inspStatus.classList.add('short');
@@ -460,30 +625,53 @@ function updateInspector() {
 }
 
 btnBuyNode.addEventListener('click', () => {
+  if (sim.inRunTreeOpen) return;
   sound.unlock();
   sim.buySkill(selectedNodeId);
 });
 
+btnSettleRun.addEventListener('click', () => {
+  sound.unlock();
+  if (sim.phase === 'arena' && sim.hasRealPlay()) {
+    sim.endRun(true);
+  }
+});
+
 btnPlayAgain.addEventListener('click', () => {
   sound.unlock();
-  closeSkillTreeAndPlay();
+  if (sim.inRunTreeOpen && sim.phase === 'arena') {
+    closeInRunSkillTree();
+  } else {
+    closeSkillTreeAndPlay();
+  }
 });
 
 btnDoubleRun.addEventListener('click', async () => {
   sound.unlock();
-  const ok = await PlatformSDK.requestRewarded('double_run');
-  if (ok) {
-    sim.applyDoubleRun();
-    sound.playUpgrade(4);
-    saveGame();
+  if (doubleClaimPending || !sim.canOfferDoubleRun()) return;
+  const targetSettlementId = sim.lastRunSummary?.settlementId;
+  doubleClaimPending = true;
+  btnDoubleRun.disabled = true;
+  try {
+    const ok = await PlatformSDK.requestRewarded('double_run');
+    if (ok && sim.phase === 'tree' && sim.lastRunSummary?.settlementId === targetSettlementId) {
+      const bonus = sim.applyDoubleRun();
+      if (bonus > 0) {
+        sound.playUpgrade(4);
+        saveGame();
+      }
+    }
+  } finally {
+    doubleClaimPending = false;
     renderSkillTree();
   }
 });
 
 btnTrialLaser.addEventListener('click', async () => {
   sound.unlock();
+  if (sim.phase !== 'tree') return;
   const ok = await PlatformSDK.requestRewarded('trial_laser');
-  if (ok) {
+  if (ok && sim.phase === 'tree') {
     sim.activateTrialLasers();
     sound.playUpgrade(3);
     renderSkillTree();
@@ -492,9 +680,14 @@ btnTrialLaser.addEventListener('click', async () => {
 
 btnResetSave.addEventListener('click', () => {
   if (window.confirm('确定清空 SHARD PULSE 本地存档并重新开始吗？')) {
+    doubleClaimPending = false;
     sim.resetSave();
     saveGame();
     treeOverlay.hidden = true;
+    pauseOverlay.hidden = true;
+    settingsPopover.hidden = true;
+    btnSettings.setAttribute('aria-expanded', 'false');
+    setPauseNote.hidden = true;
     completeModal.hidden = true;
     updateHud();
   }
@@ -507,29 +700,55 @@ btnEndless.addEventListener('click', () => {
 });
 
 btnCompleteReset.addEventListener('click', () => {
+  doubleClaimPending = false;
   sim.resetSave();
   saveGame();
   completeModal.hidden = true;
   treeOverlay.hidden = true;
+  pauseOverlay.hidden = true;
+  settingsPopover.hidden = true;
+  btnSettings.setAttribute('aria-expanded', 'false');
+  setPauseNote.hidden = true;
   updateHud();
 });
 
 window.addEventListener('keydown', (e) => {
-  if (e.code === 'Space' && !treeOverlay.hidden && completeModal.hidden) {
+  if (!completeModal.hidden) return;
+  if (e.code === 'Space' && !treeOverlay.hidden && sim.phase === 'tree' && !sim.inRunTreeOpen) {
     e.preventDefault();
     sound.unlock();
     closeSkillTreeAndPlay();
-  } else if (e.code === 'Escape' && sim.paused) {
-    resumeFromPause();
+  } else if (e.code === 'Escape') {
+    if (!settingsPopover.hidden) {
+      e.preventDefault();
+      setSettingsOpen(false);
+    } else if (sim.inRunTreeOpen) {
+      e.preventDefault();
+      closeInRunSkillTree();
+    } else if (sim.phase === 'arena') {
+      e.preventDefault();
+      if (sim.isPausedBy('manual') || sim.isPausedBy('visibility')) {
+        resumeFromPause();
+      } else {
+        pauseGame('manual');
+      }
+    }
   }
 });
 
 function updateHud() {
+  hudTimerLabel.textContent = sim.paused ? 'PAUSED' : 'TIME';
   hudTimer.textContent = `${sim.timeLeft.toFixed(1)}s`;
-  timerBox.classList.toggle('urgent', sim.timerStarted && sim.timeLeft <= 5);
+  timerBox.classList.toggle('urgent', !sim.paused && sim.timerStarted && sim.timeLeft <= 5);
   timerBox.classList.toggle('flash', sim.timerFlash > 0.15);
+  timerBox.classList.toggle('paused', sim.paused);
   hudRunShards.textContent = `+${formatNum(sim.runShards)}`;
   hudTotalShards.textContent = formatNum(sim.shards);
+
+  const isOverlayPaused = sim.isPausedBy('manual') || sim.isPausedBy('visibility');
+  btnPause.textContent = isOverlayPaused ? '▶' : '⏸';
+  btnPause.setAttribute('aria-pressed', String(isOverlayPaused));
+  btnPause.disabled = sim.phase !== 'arena';
 
   // Real-time in-run affordable upgrade indicator (bridges arena <-> skill tree!)
   const affordableCount = sim.getAffordableCount();
@@ -550,7 +769,17 @@ function updateHud() {
   }
 }
 
-window.__SHARD_PULSE__ = { sim, openSkillTree, closeSkillTreeAndPlay, pauseForVisibility, resumeFromPause };
+window.__SHARD_PULSE__ = {
+  sim,
+  openSkillTree,
+  openInRunSkillTree,
+  closeInRunSkillTree,
+  closeSkillTreeAndPlay,
+  pauseGame,
+  pauseForVisibility,
+  resumeFromPause,
+  setSettingsOpen,
+};
 
 // Boot
 PlatformSDK.loadingStart();
