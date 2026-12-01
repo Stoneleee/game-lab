@@ -25,7 +25,7 @@
 
       <div class="hud-center">
         <div id="timer-box" class="metric metric-timer">
-          <span class="metric-label">TIME</span>
+          <span id="hud-timer-label" class="metric-label">TIME</span>
           <strong id="hud-timer">30.0s</strong>
         </div>
         <div class="metric metric-shards">
@@ -43,10 +43,11 @@
       </div>
 
       <div class="hud-right">
-        <button id="btn-cashout" class="hud-btn" type="button" title="进入技能树升级">
+        <button id="btn-cashout" class="hud-btn" type="button" title="查看技能树（暂停本局，不结算）">
           <span>技能树</span>
           <span id="hud-upgrade-badge" class="up-badge" hidden>可升 0</span>
         </button>
+        <button id="btn-pause" class="icon-btn" type="button" aria-pressed="false" aria-label="暂停游戏" title="暂停 / 继续 (Esc)">⏸</button>
         <button id="btn-settings" class="icon-btn" type="button" aria-expanded="false" aria-controls="settings-popover" title="性能与模式设置">⚙</button>
         <button id="btn-mute" class="icon-btn" type="button" aria-pressed="false" title="一键静音">🔊</button>
       </div>
@@ -54,7 +55,11 @@
 
     <!-- Performance & Comfort Settings Popover -->
     <aside id="settings-popover" hidden aria-label="性能与舒适设置">
-      <div class="set-title">画面与模式设置</div>
+      <div class="set-head">
+        <div class="set-title">画面与模式设置</div>
+        <button id="btn-close-settings" class="set-close-btn" type="button" aria-label="关闭设置并继续">✕</button>
+      </div>
+      <div id="set-pause-note" class="set-pause-note" hidden>⏸ 设置期间倒计时已暂停 · 关闭后继续</div>
       <label class="set-row">
         <span>
           <strong>轻松解压模式 (Chill)</strong>
@@ -76,15 +81,15 @@
         </span>
         <input id="opt-reduced-fx" type="checkbox" />
       </label>
-      <div class="set-foot">进度自动静默保存 · 切屏自动暂停</div>
+      <div class="set-foot">进度自动静默保存 · Esc / 设置 / 切屏自动暂停</div>
     </aside>
 
-    <!-- Auto-Pause Overlay on Tab Switch / Blur -->
+    <!-- Manual & Auto Pause Overlay -->
     <div id="pause-overlay" hidden>
-      <div class="pause-card" role="dialog" aria-modal="true">
-        <h2>已自动暂停</h2>
-        <p>切回标签页后不会消耗倒计时</p>
-        <button id="btn-resume" class="play-btn" type="button">继续本局</button>
+      <div class="pause-card" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+        <h2 id="pause-title">已暂停</h2>
+        <p id="pause-desc">倒计时已冻结，点击下方按钮或按 Esc 继续本局</p>
+        <button id="btn-resume" class="play-btn" type="button">▶ 继续本局</button>
       </div>
     </div>
 
@@ -113,6 +118,7 @@
           </div>
 
           <div class="tree-actions-top">
+            <button id="btn-settle-run" class="settle-btn" type="button" hidden>提前结算本局</button>
             <button id="btn-double-run" class="bonus-btn" type="button" hidden>✦ 2X 本局碎片 (Demo)</button>
             <button id="btn-trial-laser" class="bonus-btn bonus-amber" type="button" hidden>⌖ 免费试用 2 座激光塔</button>
             <button id="btn-tree-chill" class="ghost-btn" type="button">模式：标准</button>
@@ -154,8 +160,8 @@
           </div>
 
           <button id="btn-play-again" class="play-btn" type="button">
-            <span>PLAY AGAIN · 再来一局</span>
-            <kbd>SPACE</kbd>
+            <span id="play-again-text">PLAY AGAIN · 再来一局</span>
+            <kbd id="play-again-key">SPACE</kbd>
           </button>
         </footer>
       </div>
