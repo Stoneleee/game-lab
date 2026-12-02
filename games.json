@@ -86,5 +86,12 @@
   {"slug":"shift-vault","name":"Shift Vault","desc":"Glide a key core through vault rooms using heavy bolts and brass switches to stop on the gem.","emoji":"🔐","cat":"Web Genre Lab"},
   {"slug":"drop-fusion","name":"Drop Fusion","desc":"Drop matching orbs into a glass well to fuse bigger tiers and trigger chain combos.","emoji":"🔮","cat":"Web Genre Lab"},
   {"slug":"lane-rush","name":"Lane Rush","desc":"Switch across three lanes, jump hurdles, and slide under beams as the neon highway speeds up.","emoji":"⚡","cat":"Web Genre Lab"},
-  {"slug":"one-counter","name":"One Counter","desc":"Serve fast orders at a single coffee counter and buy upgrades to keep up with the rush.","emoji":"☕","cat":"Web Genre Lab"}
+  {"slug":"one-counter","name":"One Counter","desc":"Serve fast orders at a single coffee counter and buy upgrades to keep up with the rush.","emoji":"☕","cat":"Web Genre Lab"},
+  {"slug":"clutch-kick","name":"Clutch Kick","desc":"Aim for the corners and nail the sweet-spot timing bar to beat the keeper in a fast penalty round.","emoji":"🥅","cat":"Web Genre Lab"},
+  {"slug":"tap-core","name":"Tap Core","desc":"Tap the plasma core, build automatic generators, and watch your energy output surge in minutes.","emoji":"⚛️","cat":"Web Genre Lab"},
+  {"slug":"ridge-leap","name":"Ridge Leap","desc":"Run and jump through 12 handcrafted side-view stages with coyote time, springs, and moving ledges.","emoji":"🏔️","cat":"Web Genre Lab"},
+  {"slug":"mill-nine","name":"Mill Nine","desc":"Outsmart a tactical AI in classic Nine Men's Morris by forming mills and capturing pieces.","emoji":"♟️","cat":"Web Genre Lab"},
+  {"slug":"wave-pew","name":"Wave Pew","desc":"Dodge plasma orbs, swap three weapons, and clear six escalating top-down arena waves.","emoji":"🔫","cat":"Web Genre Lab"},
+  {"slug":"hold-lane","name":"Hold Lane","desc":"Place Dart, Frost, and Mortar towers, upgrade to Lv2, and defend a winding lane across three waves.","emoji":"🏰","cat":"Web Genre Lab"},
+  {"slug":"geo-blip","name":"Geo Blip","desc":"Test your world instincts across 24 original geography field-note clues in 8-question or 60s blitz rounds.","emoji":"🧭","cat":"Web Genre Lab"}
 ]

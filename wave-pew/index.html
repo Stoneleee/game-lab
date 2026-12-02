@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+  <title>Wave Pew · Web Genre Lab</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <a class="back-link" href="../">← Game Lab</a>
+      <div class="title-wrap">
+        <h1>Wave Pew</h1>
+        <p>6 Neon Waves · 3 Weapons · Dash</p>
+      </div>
+      <button id="btn-mute" class="icon-btn" type="button" aria-label="Toggle sound" aria-pressed="false">🔊</button>
+    </header>
+
+    <section class="hud" aria-label="Arena status">
+      <div class="stat">
+        <span>HP</span>
+        <strong id="hud-hp">♥♥♥♥♥</strong>
+      </div>
+      <div class="stat">
+        <span>Wave</span>
+        <strong id="hud-wave">1 / 6</strong>
+      </div>
+      <div class="stat">
+        <span>Left</span>
+        <strong id="hud-left">7</strong>
+      </div>
+      <div class="stat">
+        <span>Score</span>
+        <strong id="hud-score">0</strong>
+      </div>
+    </section>
+
+    <section class="stage-wrap">
+      <canvas id="game-canvas" width="640" height="420" aria-label="Wave Pew arena"></canvas>
+      <div id="end-overlay" class="overlay" hidden>
+        <div class="card" role="dialog" aria-modal="true" aria-labelledby="end-title">
+          <h2 id="end-title">Arena Cleared!</h2>
+          <p id="end-desc">Score: 0 · Eliminations: 0</p>
+          <button id="btn-play-again" class="btn primary" type="button" style="width:100%">Play Again</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="weapons-row" role="group" aria-label="Weapons">
+      <button class="weap-btn active" data-weapon="pulse" type="button">1 · Pulse</button>
+      <button class="weap-btn" data-weapon="scatter" type="button">2 · Scatter</button>
+      <button class="weap-btn" data-weapon="rail" type="button">3 · Rail</button>
+    </section>
+
+    <section class="mobile-bar" aria-label="Arena controls">
+      <div id="stick-pad" class="stick-pad" aria-label="Virtual move joystick">
+        <div id="stick-knob" class="stick-knob"></div>
+      </div>
+      <div class="right-actions">
+        <button id="btn-dash" class="btn primary" type="button">DASH (Space)</button>
+        <button id="btn-autofire" class="btn toggle-on" type="button">Auto-Fire: ON</button>
+        <button id="btn-restart" class="btn" type="button" style="grid-column: span 2">Restart (R)</button>
+      </div>
+    </section>
+
+    <p class="hint">Desktop: WASD/Arrows move, Mouse aim &amp; click, Space dash, 1/2/3 weapons. Mobile: Drag stick to move; tap arena to aim or rely on Auto-Fire.</p>
+  </main>
+
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+  <title>Tap Core · Web Genre Lab</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <a class="back-link" href="../">← Game Lab</a>
+      <div class="title-wrap">
+        <h1>Tap Core</h1>
+        <p>Tap fast · Build generators · Overcharge</p>
+      </div>
+      <button id="btn-mute" class="icon-btn" type="button" aria-label="Toggle sound" aria-pressed="false">🔊</button>
+    </header>
+
+    <section class="hud" aria-label="Energy telemetry">
+      <div class="stat primary">
+        <span>Energy</span>
+        <strong id="hud-energy">0</strong>
+      </div>
+      <div class="stat">
+        <span>Per Second</span>
+        <strong id="hud-eps">0 /s</strong>
+      </div>
+      <div class="stat">
+        <span>Core Shards</span>
+        <strong id="hud-shards">0 (1.0x)</strong>
+      </div>
+    </section>
+
+    <section id="core-panel" class="core-panel" aria-label="Plasma core">
+      <div class="milestone-row">
+        <div class="milestone-labels">
+          <span id="milestone-label">Milestone: 100 Energy</span>
+          <span id="milestone-pct">0%</span>
+        </div>
+        <div class="bar-track"><div id="milestone-fill" class="bar-fill"></div></div>
+      </div>
+
+      <div class="core-btn-wrap">
+        <button id="btn-core" class="core-btn" type="button" aria-label="Tap Plasma Core">
+          <span class="bolt">⚡</span>
+          <span>TAP CORE</span>
+          <span id="core-tap-val" class="tap-val">+1.0</span>
+        </button>
+      </div>
+
+      <div class="heat-wrap">
+        <span>Combo</span>
+        <div class="heat-track"><div id="heat-fill" class="heat-fill"></div></div>
+        <strong id="heat-mult">1.0x</strong>
+      </div>
+    </section>
+
+    <div class="section-title">
+      <span>Automatic Generators</span>
+      <span id="gen-summary">0 built</span>
+    </div>
+    <section id="generators-grid" class="shop-grid" aria-label="Automatic generators"></section>
+
+    <div class="section-title">
+      <span>Core Upgrades</span>
+      <span>Boost tap &amp; output</span>
+    </div>
+    <section id="upgrades-grid" class="shop-grid" aria-label="Core upgrades"></section>
+
+    <section class="actions-row">
+      <button id="btn-prestige" class="btn prestige" type="button" disabled>Overcharge (2.5K needed)</button>
+      <button id="btn-reset" class="btn danger" type="button">Reset Save</button>
+    </section>
+
+    <p class="hint">Click/tap the core or press Space. Generators scale fast so you can feel the surge in 1–2 minutes.</p>
+  </main>
+
+  <div id="confirm-overlay" class="overlay" hidden>
+    <div class="card" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+      <h2 id="confirm-title">Confirm Action</h2>
+      <p id="confirm-desc">Are you sure?</p>
+      <div class="card-actions">
+        <button id="btn-cancel" class="btn" type="button">Cancel</button>
+        <button id="btn-confirm" class="btn primary" type="button">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

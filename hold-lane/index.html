@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+  <title>Hold Lane · Web Genre Lab</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <a class="back-link" href="../">← Game Lab</a>
+      <div class="title-wrap">
+        <h1>Hold Lane</h1>
+        <p>Place towers · Upgrade Lv2 · Hold 3 waves</p>
+      </div>
+      <button id="btn-mute" class="icon-btn" type="button" aria-label="Toggle sound" aria-pressed="false">🔊</button>
+    </header>
+
+    <section class="hud" aria-label="Defense telemetry">
+      <div class="stat">
+        <span>Gold</span>
+        <strong id="hud-gold">$135</strong>
+      </div>
+      <div class="stat">
+        <span>Lives</span>
+        <strong id="hud-lives">10</strong>
+      </div>
+      <div class="stat">
+        <span>Wave</span>
+        <strong id="hud-wave">0 / 3</strong>
+      </div>
+    </section>
+
+    <section class="stage-wrap">
+      <canvas id="game-canvas" width="640" height="380" aria-label="Hold Lane tower defense map"></canvas>
+
+      <div id="end-overlay" class="overlay" hidden>
+        <div class="card" role="dialog" aria-modal="true" aria-labelledby="end-title">
+          <h2 id="end-title">Lane Held!</h2>
+          <p id="end-desc">All 3 waves defeated.</p>
+          <button id="btn-play-again" class="btn primary" type="button" style="width:100%">Play Again</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="tower-bar" role="group" aria-label="Tower blueprints">
+      <button class="tower-btn selected" data-tower="dart" type="button">
+        <strong>Dart · $40</strong>
+        <span>Fast single shot</span>
+      </button>
+      <button class="tower-btn" data-tower="frost" type="button">
+        <strong>Frost · $55</strong>
+        <span>AoE slow field</span>
+      </button>
+      <button class="tower-btn" data-tower="mortar" type="button">
+        <strong>Mortar · $75</strong>
+        <span>Heavy splash</span>
+      </button>
+    </section>
+
+    <section class="inspector" aria-label="Tower inspector">
+      <div id="inspector-info" class="inspector-info">Tap an empty pad on the map to build, or tap a placed tower to upgrade.</div>
+      <div class="inspector-actions">
+        <button id="btn-upgrade" class="btn upgrade" type="button" disabled>Upgrade Lv2</button>
+        <button id="btn-sell" class="btn danger" type="button" disabled>Sell</button>
+      </div>
+    </section>
+
+    <section class="wave-row">
+      <button id="btn-wave" class="btn primary grow" type="button">Send Wave 1</button>
+      <button id="btn-speed" class="btn" type="button">1x</button>
+      <button id="btn-restart" class="btn" type="button">Restart</button>
+    </section>
+
+    <p class="hint">Tip: Pair a Frost tower near a bend with a Mortar or Lv2 Dart to melt Wave 2 brutes and the Wave 3 Golem.</p>
+  </main>
+
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

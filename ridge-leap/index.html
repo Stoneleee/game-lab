@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+  <title>Ridge Leap · Web Genre Lab</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <a class="back-link" href="../">← Game Lab</a>
+      <div class="title-wrap">
+        <h1>Ridge Leap</h1>
+        <p id="level-subtitle">Stage 1 · Morning Meadow</p>
+      </div>
+      <div class="top-actions">
+        <button id="btn-levels" class="icon-btn" type="button" aria-label="Level select">Levels</button>
+        <button id="btn-mute" class="icon-btn" type="button" aria-label="Toggle sound" aria-pressed="false">🔊</button>
+      </div>
+    </header>
+
+    <section class="hud" aria-label="Stage status">
+      <div class="stat">
+        <span>Stage</span>
+        <strong id="hud-stage">1 / 12</strong>
+      </div>
+      <div class="stat">
+        <span>Gems</span>
+        <strong id="hud-gems">0 / 2</strong>
+      </div>
+      <div class="stat">
+        <span>Cleared</span>
+        <strong id="hud-cleared">0 / 12</strong>
+      </div>
+    </section>
+
+    <section class="stage-wrap">
+      <canvas id="game-canvas" width="640" height="360" aria-label="Ridge Leap platformer stage"></canvas>
+
+      <div id="win-overlay" class="overlay" hidden>
+        <div class="card" role="dialog" aria-modal="true" aria-labelledby="win-title">
+          <h2 id="win-title">Stage Cleared!</h2>
+          <p id="win-desc">Great leap! Ready for the next ridge?</p>
+          <div class="card-actions">
+            <button id="btn-replay" class="btn" type="button">Replay</button>
+            <button id="btn-next-win" class="btn primary" type="button">Next Stage</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="levels-overlay" class="overlay" hidden>
+        <div class="card" role="dialog" aria-modal="true" aria-labelledby="levels-title">
+          <h2 id="levels-title">Select Stage (12)</h2>
+          <div id="level-grid" class="level-grid"></div>
+          <div class="card-actions">
+            <button id="btn-close-levels" class="btn primary" type="button">Close</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="touch-bar" aria-label="Touch controls">
+      <div class="dpad">
+        <button id="touch-left" class="pad-btn" type="button" aria-label="Move Left">◀</button>
+        <button id="touch-right" class="pad-btn" type="button" aria-label="Move Right">▶</button>
+      </div>
+      <button id="touch-jump" class="pad-btn jump" type="button" aria-label="Jump">JUMP</button>
+    </section>
+
+    <section class="util-row">
+      <button id="btn-prev" class="btn" type="button">← Prev</button>
+      <button id="btn-restart" class="btn" type="button">Restart (R)</button>
+      <button id="btn-next" class="btn" type="button">Next →</button>
+    </section>
+
+    <p class="hint">Arrows / WASD + Space on desktop, or touch buttons on mobile. Includes coyote time &amp; jump buffering.</p>
+  </main>
+
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

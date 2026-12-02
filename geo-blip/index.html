@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+  <title>Geo Blip · Web Genre Lab</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <a class="back-link" href="../">← Game Lab</a>
+      <div class="title-wrap">
+        <h1>Geo Blip</h1>
+        <p>Original World Clues · 24 Field Notes</p>
+      </div>
+      <button id="btn-mute" class="icon-btn" type="button" aria-label="Toggle sound" aria-pressed="false">🔊</button>
+    </header>
+
+    <section class="mode-row" role="group" aria-label="Quiz mode">
+      <button id="mode-round" class="mode-btn active" type="button">8-Question Round</button>
+      <button id="mode-blitz" class="mode-btn" type="button">60s Blitz</button>
+    </section>
+
+    <section class="hud" aria-label="Quiz stats">
+      <div class="stat">
+        <span id="hud-progress-label">Question</span>
+        <strong id="hud-progress">1 / 8</strong>
+      </div>
+      <div class="stat">
+        <span>Score</span>
+        <strong id="hud-score">0</strong>
+      </div>
+      <div class="stat">
+        <span>Streak</span>
+        <strong id="hud-streak">0</strong>
+      </div>
+    </section>
+
+    <section class="quiz-card" aria-label="Geography question">
+      <div id="question-view">
+        <div class="clue-meta">
+          <span id="clue-tag" class="tag-pill">Latitude</span>
+          <div id="progress-dots" class="progress-dots" aria-hidden="true"></div>
+        </div>
+
+        <h2 id="prompt-text" class="prompt" style="margin-top:12px">Loading clue…</h2>
+
+        <div id="choices-grid" class="choices" style="margin-top:14px"></div>
+
+        <div id="feedback-box" class="feedback" style="margin-top:14px" hidden>
+          <div id="feedback-head" class="feedback-head">Correct! +100</div>
+          <p id="feedback-note" class="feedback-note"></p>
+          <button id="btn-next" class="btn primary" type="button">Next Clue (Enter)</button>
+        </div>
+      </div>
+
+      <div id="summary-view" class="summary-box" hidden>
+        <span id="rank-badge" class="rank-badge">Grand Cartographer</span>
+        <h2 id="summary-title">Round Complete!</h2>
+        <p id="summary-desc">Score 0 · 0/8 correct · Best streak 0</p>
+        <button id="btn-play-again" class="btn primary" type="button">Play Again (Fresh Clues)</button>
+      </div>
+    </section>
+
+    <p class="hint">Keys 1–4 pick an answer, Enter/Space advances. New rounds prioritize unseen clues from the 24-question deck.</p>
+  </main>
+
+  <script type="module" src="./main.js"></script>
+</body>
+</html>
