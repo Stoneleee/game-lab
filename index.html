@@ -19,7 +19,7 @@ fetch('games.json').then(r=>r.json()).then(gs=>{
   const tabs=document.getElementById('tabs'),list=document.getElementById('list');
   const render=()=>{tabs.innerHTML=cats.map(c=>`<button class="${c===cur?'on':''}" data-c="${c}">${c}</button>`).join('');
     list.innerHTML=gs.filter(g=>cur==='全部'||(g.cat||'其他')===cur).map(g=>
-    `<a class="card" href="${g.slug}/"><span class="e">${g.emoji||'🎲'}</span><span class="t"><div class="n">${g.name}<span class="tag">${g.cat||'其他'}</span></div><div class="d">${g.desc}</div></span><span class="go">开玩 →</span></a>`).join('');};
+    `<a class="card" href="${g.slug}/"><span class="e">${g.emoji||'🎲'}</span><span class="t"><div class="n">${g.name}<span class="tag">${g.cat||'其他'}</span></div><div class="d">${g.desc}</div></span><span class="go">${g.slug==='asset-lab' || g.cat==='素材库' ? '打开 →' : '开玩 →'}</span></a>`).join('');};
   tabs.onclick=e=>{const c=e.target.dataset&&e.target.dataset.c;if(c){cur=c;render();}};render();
 }).catch(()=>{document.getElementById('list').textContent='游戏列表加载失败'});
 </script></body></html>

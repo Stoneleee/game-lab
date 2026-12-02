@@ -1,0 +1,600 @@
+{
+  "generated": "2026-12-02",
+  "local_path": "/workspace/games/asset-lab/",
+  "intended_public_path": "https://stoneleee.github.io/game-lab/asset-lab/",
+  "status": "local prep only, not deployed",
+  "pack_count": 14,
+  "total_unzipped_bytes": 33365282,
+  "total_unzipped_size_human": "31.82 MB",
+  "total_file_count": 7181,
+  "license_rule": "Only packs with an official source that clearly allows public redistribution and commercial use. This batch is official Kenney CC0 1.0 downloads.",
+  "packs": [
+    {
+      "slug": "new-plats",
+      "display_name": "New Platformer Pack",
+      "category": "tiles-platforms",
+      "category_label": "Tiles & platforms",
+      "official_source_url": "https://kenney.nl/assets/new-platformer-pack",
+      "license_name": "CC0 1.0 Universal",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attribution": "New Platformer Pack by Kenney (https://kenney.nl/assets/new-platformer-pack). Licensed under CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/). Attribution is not required; credit is given anyway.",
+      "original_pack_name": "New Platformer Pack",
+      "publisher": "Kenney",
+      "publisher_url": "https://kenney.nl",
+      "downloaded_date": "2026-12-02",
+      "unzipped_bytes": 4048473,
+      "unzipped_size_human": "3.86 MB",
+      "zip_bytes": 3276507,
+      "zip_sha256": "553b907f3f0e505ab65f56f245ccaff3123c8fe3f3a0dfce9373b996bfc18cc2",
+      "file_count": 1333,
+      "file_counts_by_type": {
+        ".png": 879,
+        ".svg": 433,
+        ".ogg": 10,
+        ".xml": 8,
+        ".url": 2,
+        ".txt": 1
+      },
+      "contains": [
+        "tiles",
+        "characters",
+        "enemies",
+        "backgrounds",
+        "spritesheets",
+        "vectors",
+        "audio"
+      ],
+      "description": "A complete modern platformer set: tiles, characters, enemies, backgrounds, vectors, spritesheets, and a handful of action sounds.",
+      "published_asset_count": "440",
+      "released": "May 6, 2025",
+      "license_file": "packs/new-plats/License.txt",
+      "pack_path": "packs/new-plats",
+      "cover": "Preview (Tiles).png"
+    },
+    {
+      "slug": "pixel-plats",
+      "display_name": "Pixel Platformer",
+      "category": "tiles-platforms",
+      "category_label": "Tiles & platforms",
+      "official_source_url": "https://kenney.nl/assets/pixel-platformer",
+      "license_name": "CC0 1.0 Universal",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attribution": "Pixel Platformer by Kenney (https://kenney.nl/assets/pixel-platformer). Licensed under CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/). Attribution is not required; credit is given anyway.",
+      "original_pack_name": "Pixel Platformer",
+      "publisher": "Kenney",
+      "publisher_url": "https://kenney.nl",
+      "downloaded_date": "2026-12-02",
+      "unzipped_bytes": 242025,
+      "unzipped_size_human": "236.4 KB",
+      "zip_bytes": 260312,
+      "zip_sha256": "d01a196dbe3cc964e00d83ba3b987df62f332dc9260c9f941b4fbcc9047130f4",
+      "file_count": 252,
+      "file_counts_by_type": {
+        ".png": 240,
+        ".txt": 5,
+        ".tmx": 2,
+        ".tsx": 2,
+        ".url": 2,
+        ".c3p": 1
+      },
+      "contains": [
+        "tiles",
+        "characters",
+        "backgrounds",
+        "tilesheets",
+        "tiled-maps"
+      ],
+      "description": "Compact 18×18 pixel platformer tiles with characters, backgrounds, tilesheets, and Tiled / Construct 3 project files.",
+      "published_asset_count": "200",
+      "released": "May 22, 2021",
+      "license_file": "packs/pixel-plats/License.txt",
+      "pack_path": "packs/pixel-plats",
+      "cover": "Preview.png"
+    },
+    {
+      "slug": "bit-plats",
+      "display_name": "1-Bit Platformer Pack",
+      "category": "tiles-platforms",
+      "category_label": "Tiles & platforms",
+      "official_source_url": "https://kenney.nl/assets/1-bit-platformer-pack",
+      "license_name": "CC0 1.0 Universal",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attribution": "1-Bit Platformer Pack by Kenney (https://kenney.nl/assets/1-bit-platformer-pack). Licensed under CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/). Attribution is not required; credit is given anyway.",
+      "original_pack_name": "1-Bit Platformer Pack",
+      "publisher": "Kenney",
+      "publisher_url": "https://kenney.nl",
+      "downloaded_date": "2026-12-02",
+      "unzipped_bytes": 271618,
+      "unzipped_size_human": "265.3 KB",
+      "zip_bytes": 402959,
+      "zip_sha256": "ecd514634e68f00d0cb22369d069fbffc7861b9c0408e87e2ef2bc5174e3cbe5",
+      "file_count": 811,
+      "file_counts_by_type": {
+        ".png": 806,
+        ".url": 3,
+        ".txt": 2
+      },
+      "contains": [
+        "tiles",
+        "tilesheets"
+      ],
+      "description": "A 16×16 one-bit platformer tileset with default and transparent variants plus tilesheets.",
+      "published_asset_count": "400",
+      "released": "November 2, 2021",
+      "license_file": "packs/bit-plats/License.txt",
+      "pack_path": "packs/bit-plats",
+      "cover": "Preview.png"
+    },
+    {
+      "slug": "tiny-dungeon",
+      "display_name": "Tiny Dungeon",
+      "category": "tiles-characters",
+      "category_label": "Pixel worlds",
+      "official_source_url": "https://kenney.nl/assets/tiny-dungeon",
+      "license_name": "CC0 1.0 Universal",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attribution": "Tiny Dungeon by Kenney (https://kenney.nl/assets/tiny-dungeon). Licensed under CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/). Attribution is not required; credit is given anyway.",
+      "original_pack_name": "Tiny Dungeon",
+      "publisher": "Kenney",
+      "publisher_url": "https://kenney.nl",
+      "downloaded_date": "2026-12-02",
+      "unzipped_bytes": 84748,
+      "unzipped_size_human": "82.8 KB",
+      "zip_bytes": 98530,
+      "zip_sha256": "c109438ab06f65fd80f9b2686a4cf9c7c11dc64444b47333ec71d602f8bb5fc7",
+      "file_count": 142,
+      "file_counts_by_type": {
+        ".png": 136,
+        ".txt": 2,
+        ".url": 2,
+        ".tmx": 1,
+        ".tsx": 1
+      },
+      "contains": [
+        "tiles",
+        "characters",
+        "props",
+        "tilesheets",
+        "tiled-maps"
+      ],
+      "description": "A cohesive 16×16 dungeon / roguelike set: floors, walls, props, characters, and Tiled map files.",
+      "published_asset_count": "130",
+      "released": "July 5, 2022",
+      "license_file": "packs/tiny-dungeon/License.txt",
+      "pack_path": "packs/tiny-dungeon",
+      "cover": "Preview.png"
+    },
+    {
+      "slug": "tiny-town",
+      "display_name": "Tiny Town",
+      "category": "tiles-maps",
+      "category_label": "Pixel worlds",
+      "official_source_url": "https://kenney.nl/assets/tiny-town",
+      "license_name": "CC0 1.0 Universal",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attribution": "Tiny Town by Kenney (https://kenney.nl/assets/tiny-town). Licensed under CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/). Attribution is not required; credit is given anyway.",
+      "original_pack_name": "Tiny Town",
+      "publisher": "Kenney",
+      "publisher_url": "https://kenney.nl",
+      "downloaded_date": "2026-12-02",
+      "unzipped_bytes": 163379,
+      "unzipped_size_human": "159.5 KB",
+      "zip_bytes": 182243,
+      "zip_sha256": "9768692dccff1d706408a5aedd6ca4f6cd1409506cbc84cb2f862919764be977",
+      "file_count": 141,
+      "file_counts_by_type": {
+        ".png": 136,
+        ".url": 3,
+        ".txt": 2
+      },
+      "contains": [
+        "tiles",
+        "tilesheets"
+      ],
+      "description": "A 16×16 town and overworld companion set to Tiny Dungeon, with tiles and tilesheets.",
+      "published_asset_count": "130",
+      "released": "January 11, 2023",
+      "license_file": "packs/tiny-town/License.txt",
+      "pack_path": "packs/tiny-town",
+      "cover": "Preview.png"
+    },
+    {
+      "slug": "urban-rpg",
+      "display_name": "RPG Urban Pack",
+      "category": "tiles-characters",
+      "category_label": "Pixel worlds",
+      "official_source_url": "https://kenney.nl/assets/rpg-urban-pack",
+      "license_name": "CC0 1.0 Universal",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attribution": "RPG Urban Pack by Kenney (https://kenney.nl/assets/rpg-urban-pack). Licensed under CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/). Attribution is not required; credit is given anyway.",
+      "original_pack_name": "RPG Urban Pack",
+      "publisher": "Kenney",
+      "publisher_url": "https://kenney.nl",
+      "downloaded_date": "2026-12-02",
+      "unzipped_bytes": 236710,
+      "unzipped_size_human": "231.2 KB",
+      "zip_bytes": 306630,
+      "zip_sha256": "4541d89d639fc7d1e905dd925e55b1c4977a41d983516228db1d57173bb9afaf",
+      "file_count": 495,
+      "file_counts_by_type": {
+        ".png": 490,
+        ".url": 3,
+        ".txt": 2
+      },
+      "contains": [
+        "tiles",
+        "characters",
+        "props",
+        "tilesheets"
+      ],
+      "description": "A 16×16 urban RPG tileset covering city streets, buildings, props, and characters.",
+      "published_asset_count": "480",
+      "released": "January 5, 2019",
+      "license_file": "packs/urban-rpg/License.txt",
+      "pack_path": "packs/urban-rpg",
+      "cover": "Preview.png"
+    },
+    {
+      "slug": "space-shots",
+      "display_name": "Space Shooter Remastered",
+      "category": "complete-set",
+      "category_label": "Complete set",
+      "official_source_url": "https://kenney.nl/assets/space-shooter-remastered",
+      "license_name": "CC0 1.0 Universal",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attribution": "Space Shooter Remastered by Kenney (https://kenney.nl/assets/space-shooter-remastered). Licensed under CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/). Attribution is not required; credit is given anyway.",
+      "original_pack_name": "Space Shooter Remastered",
+      "publisher": "Kenney",
+      "publisher_url": "https://kenney.nl",
+      "downloaded_date": "2026-12-02",
+      "unzipped_bytes": 1545744,
+      "unzipped_size_human": "1.47 MB",
+      "zip_bytes": 1108777,
+      "zip_sha256": "0edbe0ab5cda6c44901d8c42f150268fdfa0c8d48492098669f37e9c296929b5",
+      "file_count": 314,
+      "file_counts_by_type": {
+        ".png": 301,
+        ".ogg": 7,
+        ".ttf": 2,
+        ".svg": 1,
+        ".swf": 1,
+        ".txt": 1,
+        ".xml": 1
+      },
+      "contains": [
+        "sprites",
+        "ships",
+        "enemies",
+        "effects",
+        "ui",
+        "backgrounds",
+        "fonts",
+        "audio",
+        "spritesheets",
+        "vectors"
+      ],
+      "description": "A complete space-shooter kit: ships, enemies, lasers, meteors, power-ups, UI, backgrounds, fonts, and sounds.",
+      "published_asset_count": "295",
+      "released": "January 29, 2014",
+      "license_file": "packs/space-shots/license.txt",
+      "pack_path": "packs/space-shots",
+      "cover": "preview.png"
+    },
+    {
+      "slug": "toon-cast",
+      "display_name": "Toon Characters",
+      "category": "characters",
+      "category_label": "Characters",
+      "official_source_url": "https://kenney.nl/assets/toon-characters",
+      "license_name": "CC0 1.0 Universal",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attribution": "Toon Characters by Kenney (https://kenney.nl/assets/toon-characters). Licensed under CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/). Attribution is not required; credit is given anyway.",
+      "original_pack_name": "Toon Characters",
+      "publisher": "Kenney",
+      "publisher_url": "https://kenney.nl",
+      "downloaded_date": "2026-12-02",
+      "unzipped_bytes": 6296176,
+      "unzipped_size_human": "6.00 MB",
+      "zip_bytes": 5474287,
+      "zip_sha256": "d4c0eb31f9d9af074315af251a53e8c74925dec84fbd53703c91c9ed4a4cace9",
+      "file_count": 698,
+      "file_counts_by_type": {
+        ".png": 677,
+        ".xml": 12,
+        ".svg": 6,
+        ".url": 2,
+        ".txt": 1
+      },
+      "contains": [
+        "characters",
+        "poses",
+        "body-parts",
+        "tilesheets",
+        "vectors"
+      ],
+      "description": "Six toon characters (adventurers, townspeople, robot, and zombie) with many poses, body parts, tilesheets, and vectors.",
+      "published_asset_count": "270",
+      "released": "September 26, 2019",
+      "license_file": "packs/toon-cast/License.txt",
+      "pack_path": "packs/toon-cast",
+      "cover": "Preview.png"
+    },
+    {
+      "slug": "ui-kit",
+      "display_name": "UI Pack",
+      "category": "ui",
+      "category_label": "UI",
+      "official_source_url": "https://kenney.nl/assets/ui-pack",
+      "license_name": "CC0 1.0 Universal",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attribution": "UI Pack by Kenney (https://kenney.nl/assets/ui-pack). Licensed under CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/). Attribution is not required; credit is given anyway.",
+      "original_pack_name": "UI Pack",
+      "publisher": "Kenney",
+      "publisher_url": "https://kenney.nl",
+      "downloaded_date": "2026-12-02",
+      "unzipped_bytes": 1416520,
+      "unzipped_size_human": "1.35 MB",
+      "zip_bytes": 1229750,
+      "zip_sha256": "a8a14a234911eb648c062622915c93e79e94e97cb7f9f375a70f6617f1174318",
+      "file_count": 1315,
+      "file_counts_by_type": {
+        ".png": 870,
+        ".svg": 434,
+        ".ogg": 6,
+        ".ttf": 2,
+        ".url": 2,
+        ".txt": 1
+      },
+      "contains": [
+        "ui",
+        "buttons",
+        "panels",
+        "fonts",
+        "vectors",
+        "audio"
+      ],
+      "description": "A full interface kit: buttons, panels, and extras in five colorways, plus vectors, fonts, and UI sounds.",
+      "published_asset_count": "430",
+      "released": "February 24, 2014",
+      "license_file": "packs/ui-kit/License.txt",
+      "pack_path": "packs/ui-kit",
+      "cover": "Preview.png"
+    },
+    {
+      "slug": "pixel-ui",
+      "display_name": "UI Pack – Pixel Adventure",
+      "category": "ui",
+      "category_label": "UI",
+      "official_source_url": "https://kenney.nl/assets/ui-pack-pixel-adventure",
+      "license_name": "CC0 1.0 Universal",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attribution": "UI Pack – Pixel Adventure by Kenney (https://kenney.nl/assets/ui-pack-pixel-adventure). Licensed under CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/). Attribution is not required; credit is given anyway.",
+      "original_pack_name": "UI Pack - Pixel Adventure",
+      "publisher": "Kenney",
+      "publisher_url": "https://kenney.nl",
+      "downloaded_date": "2026-12-02",
+      "unzipped_bytes": 216004,
+      "unzipped_size_human": "210.9 KB",
+      "zip_bytes": 317032,
+      "zip_sha256": "0b0ed4802ebcfff5e44e370f394baa1d751862a5a4a7612ac4ce84e85faa0627",
+      "file_count": 519,
+      "file_counts_by_type": {
+        ".png": 514,
+        ".txt": 3,
+        ".url": 2
+      },
+      "contains": [
+        "ui",
+        "buttons",
+        "panels",
+        "tilesheets"
+      ],
+      "description": "Pixel-art adventure UI: buttons, panels, sliders, and other interface tiles in large and small sizes, plus tilesheets.",
+      "published_asset_count": "500",
+      "released": "September 4, 2024",
+      "license_file": "packs/pixel-ui/License.txt",
+      "pack_path": "packs/pixel-ui",
+      "cover": "Preview.png"
+    },
+    {
+      "slug": "board-icons",
+      "display_name": "Board Game Icons",
+      "category": "icons",
+      "category_label": "Icons",
+      "official_source_url": "https://kenney.nl/assets/board-game-icons",
+      "license_name": "CC0 1.0 Universal",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attribution": "Board Game Icons by Kenney (https://kenney.nl/assets/board-game-icons). Licensed under CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/). Attribution is not required; credit is given anyway.",
+      "original_pack_name": "Board Game Icons",
+      "publisher": "Kenney",
+      "publisher_url": "https://kenney.nl",
+      "downloaded_date": "2026-12-02",
+      "unzipped_bytes": 1227074,
+      "unzipped_size_human": "1.17 MB",
+      "zip_bytes": 1039954,
+      "zip_sha256": "05f4358381d8b16b303b2f056393b76ce3f6a58228599e88caa2eab11d4c2946",
+      "file_count": 774,
+      "file_counts_by_type": {
+        ".png": 513,
+        ".svg": 256,
+        ".txt": 2,
+        ".url": 2,
+        ".swf": 1
+      },
+      "contains": [
+        "icons",
+        "vectors",
+        "tilesheets"
+      ],
+      "description": "250 board-game icons in 64px and 128px PNG, plus SVG vectors and a tilesheet.",
+      "published_asset_count": "250",
+      "released": "January 10, 2022",
+      "license_file": "packs/board-icons/License.txt",
+      "pack_path": "packs/board-icons",
+      "cover": "Preview.png"
+    },
+    {
+      "slug": "vfx-burst",
+      "display_name": "Particle Pack",
+      "category": "particles",
+      "category_label": "Particles",
+      "official_source_url": "https://kenney.nl/assets/particle-pack",
+      "license_name": "CC0 1.0 Universal",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attribution": "Particle Pack by Kenney (https://kenney.nl/assets/particle-pack). Licensed under CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/). Attribution is not required; credit is given anyway.",
+      "original_pack_name": "Particle Pack",
+      "publisher": "Kenney",
+      "publisher_url": "https://kenney.nl",
+      "downloaded_date": "2026-12-02",
+      "unzipped_bytes": 15222316,
+      "unzipped_size_human": "14.52 MB",
+      "zip_bytes": 15001764,
+      "zip_sha256": "b631d4b07f7002549fdcf155f01141ad482f79f3440e4e301eed49ce5f1d8958",
+      "file_count": 195,
+      "file_counts_by_type": {
+        ".png": 193,
+        ".txt": 1,
+        ".unitypackage": 1
+      },
+      "contains": [
+        "particles",
+        "vfx"
+      ],
+      "description": "Particle and VFX textures (transparent and black-background versions, plus rotated variants) and a Unity sample package.",
+      "published_asset_count": "80",
+      "released": "June 30, 2018",
+      "license_file": "packs/vfx-burst/License.txt",
+      "pack_path": "packs/vfx-burst",
+      "extra_credits": "The included license also thanks Indigo Ray, Craig Nisbet, Zoltan Erdokovy, Heliagon, ThreeDee, Killst4r, and Tim2501 for filter templates.",
+      "cover": "Preview.png"
+    },
+    {
+      "slug": "ui-sfx",
+      "display_name": "Interface Sounds",
+      "category": "audio",
+      "category_label": "Audio",
+      "official_source_url": "https://kenney.nl/assets/interface-sounds",
+      "license_name": "CC0 1.0 Universal",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attribution": "Interface Sounds by Kenney (https://kenney.nl/assets/interface-sounds). Licensed under CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/). Attribution is not required; credit is given anyway.",
+      "original_pack_name": "Interface Sounds",
+      "publisher": "Kenney",
+      "publisher_url": "https://kenney.nl",
+      "downloaded_date": "2026-12-02",
+      "unzipped_bytes": 961273,
+      "unzipped_size_human": "938.7 KB",
+      "zip_bytes": 834536,
+      "zip_sha256": "f2193d072726d6758a5f7871b2dcc54dcce0d5c35c6f0a62f92549b327c81232",
+      "file_count": 103,
+      "file_counts_by_type": {
+        ".ogg": 100,
+        ".url": 2,
+        ".txt": 1
+      },
+      "contains": [
+        "audio",
+        "ui-sounds"
+      ],
+      "description": "100 interface sound effects (clicks, confirms, opens, closes, and more) in OGG format.",
+      "published_asset_count": "100",
+      "released": "February 11, 2020",
+      "license_file": "packs/ui-sfx/License.txt",
+      "pack_path": "packs/ui-sfx",
+      "cover_external": "previews/ui-sfx.png",
+      "cover_source": "https://kenney.nl/media/pages/assets/interface-sounds/428fc5f14c-1677589445/preview_interface.png"
+    },
+    {
+      "slug": "jingle-box",
+      "display_name": "Music Jingles",
+      "category": "audio",
+      "category_label": "Audio",
+      "official_source_url": "https://kenney.nl/assets/music-jingles",
+      "license_name": "CC0 1.0 Universal",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attribution": "Music Jingles by Kenney (https://kenney.nl/assets/music-jingles). Licensed under CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/). Attribution is not required; credit is given anyway.",
+      "original_pack_name": "Music Jingles",
+      "publisher": "Kenney",
+      "publisher_url": "https://kenney.nl",
+      "downloaded_date": "2026-12-02",
+      "unzipped_bytes": 1433222,
+      "unzipped_size_human": "1.37 MB",
+      "zip_bytes": 1239525,
+      "zip_sha256": "b729ba57959bd58793d2c5cafa348aaf2655d354f3da35ec4729e03ec77197b8",
+      "file_count": 89,
+      "file_counts_by_type": {
+        ".ogg": 86,
+        ".url": 2,
+        ".txt": 1
+      },
+      "contains": [
+        "audio",
+        "music"
+      ],
+      "description": "85 short music jingles in five styles (8-bit, hit, pizzicato, sax, and steel), plus a preview loop.",
+      "published_asset_count": "85",
+      "released": "March 17, 2014",
+      "license_file": "packs/jingle-box/License.txt",
+      "pack_path": "packs/jingle-box",
+      "cover_external": "previews/jingle-box.png",
+      "cover_source": "https://kenney.nl/media/pages/assets/music-jingles/ef8668e122-1677590390/preview-5.png"
+    }
+  ],
+  "skipped": [
+    {
+      "name": "Kenney Game Assets All-in-1",
+      "reason": "Official and CC0, but a 529 MB full-library dump. Far over the unzipped size cap; this batch is a curated subset instead."
+    },
+    {
+      "name": "Letter Tiles (Kenney)",
+      "reason": "Official CC0 page exists, but the zip alone is ~14.8 MB for a narrow letter-tile set. Oversized for the value in a first batch."
+    },
+    {
+      "name": "Input Prompts (Kenney)",
+      "reason": "Official CC0, ~4.8 MB zip and 1,500 icons. Deferred to keep the first batch compact."
+    },
+    {
+      "name": "Abstract Platformer (Kenney)",
+      "reason": "Official CC0 and a solid complete set; skipped only to reduce platformer overlap after including New Platformer, Pixel Platformer, and 1-Bit Platformer."
+    },
+    {
+      "name": "Cursor Pack (Kenney)",
+      "reason": "Official CC0; skipped as UI-adjacent overlap with UI Pack and Board Game Icons."
+    },
+    {
+      "name": "Game Icons (Kenney)",
+      "reason": "Official CC0; skipped in favor of Board Game Icons, which is a clearer general icon set."
+    },
+    {
+      "name": "UI Pack – Adventure (Kenney)",
+      "reason": "Official CC0; skipped in favor of the larger classic UI Pack plus the pixel UI pack."
+    },
+    {
+      "name": "Platformer Characters (Kenney)",
+      "reason": "Official CC0; character overlap with New Platformer Pack and Toon Characters."
+    },
+    {
+      "name": "Smoke Particles (Kenney)",
+      "reason": "Official CC0; overlap with Particle Pack, and still relatively large (~5.7 MB zip)."
+    },
+    {
+      "name": "Digital Audio / Impact Sounds (Kenney)",
+      "reason": "Official CC0; deferred because Interface Sounds and Music Jingles already cover audio in this batch."
+    },
+    {
+      "name": "Pattern Pack (Kenney)",
+      "reason": "Official CC0, but patterns are not a complete game-ready set for this first batch."
+    },
+    {
+      "name": "puzzle-pack, platformer-pack-redux, emotes (kenney.nl URLs tried)",
+      "reason": "Official Kenney pages returned 404 / do not exist under those slugs."
+    },
+    {
+      "name": "OpenGameArt and third-party itch.io packs",
+      "reason": "Not used in this first batch. License quality varies by item; Kenney official pages already provided clear CC0 coverage across the needed categories."
+    },
+    {
+      "name": "Any unofficial mirror, sprite rip, or commercial-game art",
+      "reason": "Rejected by the legal rule. None were downloaded."
+    }
+  ]
+}

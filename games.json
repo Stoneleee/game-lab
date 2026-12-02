@@ -98,5 +98,6 @@
   {"slug":"fit-kit","name":"Fit Kit","desc":"Mix and match distinct silhouettes across five curated capsule wardrobe slots and three coordinated looks.","emoji":"👗","cat":"Web Genre Lab"},
   {"slug":"wreck-lot","name":"Wreck Lot","desc":"Sling iron wrecking balls and cluster shots into stacked scrapyard props and volatile TNT barrels.","emoji":"💥","cat":"Web Genre Lab"},
   {"slug":"hide-nook","name":"Hide Nook","desc":"Play solo hide-and-seek against AI seekers or hiders inside a cozy four-room loft.","emoji":"🛋️","cat":"Web Genre Lab"},
-  {"slug":"dim-watch","name":"Dim Watch","desc":"Sneak behind cover crates past three patrolling guards, flip the security switch, and extract before lockdown.","emoji":"🔦","cat":"Web Genre Lab"}
+  {"slug":"dim-watch","name":"Dim Watch","desc":"Sneak behind cover crates past three patrolling guards, flip the security switch, and extract before lockdown.","emoji":"🔦","cat":"Web Genre Lab"},
+  {"slug":"asset-lab","name":"Asset Lab · 素材库","desc":"Curated CC0 game asset packs from official Kenney pages, with previews, licenses, and credits. Not a playable game — a reusable art library.","emoji":"🎨","cat":"素材库"}
 ]
