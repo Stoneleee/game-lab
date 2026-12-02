@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+  <title>Hide Nook · Web Genre Lab</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <a class="back-link" href="../">← Game Lab</a>
+      <div class="title-wrap">
+        <h1>Hide Nook</h1>
+        <p>Solo Hide-and-Seek vs AI · 4-Room Loft</p>
+      </div>
+      <button id="btn-mute" class="icon-btn" type="button" aria-label="Toggle sound" aria-pressed="false">🔊</button>
+    </header>
+
+    <section class="mode-row" role="group" aria-label="Role selection">
+      <button id="btn-mode-hide" class="btn active" type="button">Play as Hider</button>
+      <button id="btn-mode-seek" class="btn" type="button">Play as Seeker</button>
+    </section>
+
+    <section class="hud" aria-label="Round status">
+      <div class="stat">
+        <span>Role</span>
+        <strong id="hud-role">HIDER</strong>
+      </div>
+      <div class="stat">
+        <span id="hud-goal-label">Status</span>
+        <strong id="hud-goal">5s Prep</strong>
+      </div>
+      <div class="stat">
+        <span>Timer</span>
+        <strong id="hud-time">35s</strong>
+      </div>
+    </section>
+
+    <div id="status-banner" class="banner" role="status">Run and press HIDE inside a nook before seekers wake up!</div>
+
+    <section class="stage-wrap">
+      <canvas id="game-canvas" width="640" height="420" aria-label="Hide Nook indoor map"></canvas>
+      <div id="end-overlay" class="overlay" hidden>
+        <div class="card" role="dialog" aria-modal="true" aria-labelledby="end-title">
+          <h2 id="end-title">Round Complete</h2>
+          <p id="end-desc"></p>
+          <div class="card-actions">
+            <button id="btn-rematch" class="btn primary" type="button">Rematch</button>
+            <button id="btn-swap-role" class="btn" type="button">Swap Role</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="mobile-bar" aria-label="Controls">
+      <div id="stick-pad" class="stick-pad" aria-label="Virtual move joystick">
+        <div id="stick-knob" class="stick-knob"></div>
+      </div>
+      <div class="right-actions">
+        <button id="btn-action" class="btn primary" type="button">HIDE IN NOOK (Space)</button>
+        <button id="btn-restart" class="btn" type="button">Instant Rematch (R)</button>
+      </div>
+    </section>
+
+    <p class="hint">Desktop: WASD/Arrows move, Space/E to Hide or Check Nook, R rematch. Mobile: Drag stick and tap the golden action button.</p>
+  </main>
+
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

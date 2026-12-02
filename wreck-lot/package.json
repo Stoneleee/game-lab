@@ -1,0 +1,8 @@
+{
+  "name": "wreck-lot",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test logic.test.js"
+  }
+}

@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+  <title>Dim Watch · Web Genre Lab</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <a class="back-link" href="../">← Game Lab</a>
+      <div class="title-wrap">
+        <h1>Dim Watch</h1>
+        <p>One-Scene Stealth Slice · 3 Patrols · Extract in 75s</p>
+      </div>
+      <button id="btn-mute" class="icon-btn" type="button" aria-label="Toggle sound" aria-pressed="false">🔊</button>
+    </header>
+
+    <section class="hud" aria-label="Stealth telemetry">
+      <div class="stat">
+        <span>Objective</span>
+        <strong id="hud-obj">Flip Switch</strong>
+      </div>
+      <div class="stat">
+        <span>Alert</span>
+        <strong id="hud-alert">0%</strong>
+      </div>
+      <div class="stat">
+        <span>Lures</span>
+        <strong id="hud-lures">2</strong>
+      </div>
+      <div class="stat">
+        <span>Lockdown</span>
+        <strong id="hud-time">75s</strong>
+      </div>
+    </section>
+
+    <div class="alert-track" aria-label="Alert meter">
+      <div id="alert-fill" class="alert-fill"></div>
+    </div>
+
+    <div id="status-banner" class="banner" role="status">Sneak behind crates to flip the cyan Security Switch, then reach Extract.</div>
+
+    <section class="stage-wrap">
+      <canvas id="game-canvas" width="640" height="420" aria-label="Dim Watch two-room stealth map"></canvas>
+      <div id="end-overlay" class="overlay" hidden>
+        <div class="card" role="dialog" aria-modal="true" aria-labelledby="end-title">
+          <h2 id="end-title">Extracted!</h2>
+          <p id="end-desc"></p>
+          <button id="btn-play-again" class="btn primary" type="button" style="width:100%">Run Again</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="mobile-bar" aria-label="Stealth controls">
+      <div id="stick-pad" class="stick-pad" aria-label="Virtual move joystick">
+        <div id="stick-knob" class="stick-knob"></div>
+      </div>
+      <div class="right-actions">
+        <button id="btn-lure" class="btn primary" type="button">LURE CHIME (Q)</button>
+        <button id="btn-sprint" class="btn" type="button">Sprint: OFF</button>
+        <button id="btn-restart" class="btn" type="button" style="grid-column: span 2">Instant Retry (R)</button>
+      </div>
+    </section>
+
+    <p class="hint">Desktop: WASD/Arrows sneak, hold Shift to sprint (noisy!), Q/Space tosses Lure Chime, R retries. Mobile: Drag stick, toggle Sprint, tap Lure Chime.</p>
+  </main>
+
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

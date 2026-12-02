@@ -93,5 +93,10 @@
   {"slug":"mill-nine","name":"Mill Nine","desc":"Outsmart a tactical AI in classic Nine Men's Morris by forming mills and capturing pieces.","emoji":"♟️","cat":"Web Genre Lab"},
   {"slug":"wave-pew","name":"Wave Pew","desc":"Dodge plasma orbs, swap three weapons, and clear six escalating top-down arena waves.","emoji":"🔫","cat":"Web Genre Lab"},
   {"slug":"hold-lane","name":"Hold Lane","desc":"Place Dart, Frost, and Mortar towers, upgrade to Lv2, and defend a winding lane across three waves.","emoji":"🏰","cat":"Web Genre Lab"},
-  {"slug":"geo-blip","name":"Geo Blip","desc":"Test your world instincts across 24 original geography field-note clues in 8-question or 60s blitz rounds.","emoji":"🧭","cat":"Web Genre Lab"}
+  {"slug":"geo-blip","name":"Geo Blip","desc":"Test your world instincts across 24 original geography field-note clues in 8-question or 60s blitz rounds.","emoji":"🧭","cat":"Web Genre Lab"},
+  {"slug":"pip-arena","name":"Pip Arena","desc":"Collect glowing pips to grow, absorb smaller bot rivals, and survive a 75s offline .io arena match.","emoji":"🔵","cat":"Web Genre Lab"},
+  {"slug":"fit-kit","name":"Fit Kit","desc":"Mix and match distinct silhouettes across five curated capsule wardrobe slots and three coordinated looks.","emoji":"👗","cat":"Web Genre Lab"},
+  {"slug":"wreck-lot","name":"Wreck Lot","desc":"Sling iron wrecking balls and cluster shots into stacked scrapyard props and volatile TNT barrels.","emoji":"💥","cat":"Web Genre Lab"},
+  {"slug":"hide-nook","name":"Hide Nook","desc":"Play solo hide-and-seek against AI seekers or hiders inside a cozy four-room loft.","emoji":"🛋️","cat":"Web Genre Lab"},
+  {"slug":"dim-watch","name":"Dim Watch","desc":"Sneak behind cover crates past three patrolling guards, flip the security switch, and extract before lockdown.","emoji":"🔦","cat":"Web Genre Lab"}
 ]

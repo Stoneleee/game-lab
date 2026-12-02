@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+  <title>Pip Arena · Web Genre Lab</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <a class="back-link" href="../">← Game Lab</a>
+      <div class="title-wrap">
+        <h1>Pip Arena</h1>
+        <p>Offline .io Slice · 7 Bot Rivals · 75s Match</p>
+      </div>
+      <button id="btn-mute" class="icon-btn" type="button" aria-label="Toggle sound" aria-pressed="false">🔊</button>
+    </header>
+
+    <section class="hud" aria-label="Match status">
+      <div class="stat">
+        <span>Rank</span>
+        <strong id="hud-rank">#1 / 8</strong>
+      </div>
+      <div class="stat">
+        <span>Mass</span>
+        <strong id="hud-mass">24</strong>
+      </div>
+      <div class="stat">
+        <span>KOs</span>
+        <strong id="hud-kos">0</strong>
+      </div>
+      <div class="stat">
+        <span>Time</span>
+        <strong id="hud-time">75s</strong>
+      </div>
+    </section>
+
+    <section class="stage-wrap">
+      <canvas id="game-canvas" width="640" height="420" aria-label="Pip Arena top-down battlefield"></canvas>
+      <div id="end-overlay" class="overlay" hidden>
+        <div class="card" role="dialog" aria-modal="true" aria-labelledby="end-title">
+          <h2 id="end-title">Match Over</h2>
+          <p id="end-desc">Final Mass: 24 · KOs: 0</p>
+          <ol id="end-standings" class="standings"></ol>
+          <button id="btn-play-again" class="btn primary" type="button" style="width:100%">Play Again</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="mobile-bar" aria-label="Arena controls">
+      <div id="stick-pad" class="stick-pad" aria-label="Virtual move joystick">
+        <div id="stick-knob" class="stick-knob"></div>
+      </div>
+      <div class="right-actions">
+        <button id="btn-fire" class="btn primary" type="button">PULSE SHOT (Space)</button>
+        <button id="btn-mouse" class="btn" type="button">Mouse Steer: OFF</button>
+        <button id="btn-restart" class="btn" type="button" style="grid-column: span 2">Instant Retry (R)</button>
+      </div>
+    </section>
+
+    <p class="hint">Desktop: WASD/Arrows move (or toggle Mouse Steer), Click/Space fires mass bolt, R retries. Mobile: Drag stick to roam, tap Pulse Shot to chip rivals. Absorb bots 15%+ smaller than you.</p>
+  </main>
+
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

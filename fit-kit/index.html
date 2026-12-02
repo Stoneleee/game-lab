@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+  <title>Fit Kit · Web Genre Lab</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <a class="back-link" href="../">← Game Lab</a>
+      <div class="title-wrap">
+        <h1>Fit Kit</h1>
+        <p>Curated Capsule Dress-Up · 5 Slots · 3 Looks</p>
+      </div>
+      <button id="btn-show-look" class="pill-btn primary" type="button">Show Look</button>
+    </header>
+
+    <section class="workspace">
+      <section class="stage-card" aria-label="Character preview">
+        <div id="stage-backdrop" class="stage-backdrop" data-backdrop="cream">
+          <div id="look-badge" class="look-badge">Café Chic</div>
+          <div id="character-mount" aria-label="Styled character illustration"></div>
+        </div>
+        <div class="stage-actions">
+          <button id="btn-shuffle" class="btn" type="button">Shuffle</button>
+          <button id="btn-reset" class="btn" type="button">Reset</button>
+          <button id="btn-save" class="btn primary" type="button">Save Look</button>
+        </div>
+      </section>
+
+      <section class="wardrobe-card" aria-label="Wardrobe controls">
+        <div>
+          <p class="section-label">Coordinated Looks</p>
+          <div id="presets-row" class="presets-row" role="group" aria-label="Preset outfits"></div>
+        </div>
+
+        <div>
+          <p class="section-label">Mix &amp; Match Slots</p>
+          <div id="slot-tabs" class="slot-tabs" role="tablist" aria-label="Clothing slots"></div>
+        </div>
+
+        <div id="pieces-grid" class="pieces-grid" aria-label="Clothing pieces"></div>
+
+        <div>
+          <p class="section-label">Saved This Session (Up to 6)</p>
+          <div id="saved-list" class="saved-list"></div>
+        </div>
+      </section>
+    </section>
+
+    <p class="hint">Tap any slot and piece to swap silhouettes, try the 3 coordinated presets, save favorite mixes in this session, or tap Show Look for a runway view.</p>
+  </main>
+
+  <div id="show-modal" class="modal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="modal-header">
+        <h2 id="modal-title">Café Chic</h2>
+        <button id="btn-close-modal" class="pill-btn" type="button">Close</button>
+      </div>
+      <p id="modal-subtitle" class="modal-subtitle"></p>
+      <div id="modal-preview" class="modal-preview stage-backdrop" data-backdrop="cream"></div>
+      <ul id="summary-list" class="summary-list"></ul>
+      <div class="modal-actions">
+        <button id="btn-modal-save" class="btn primary" type="button">Save to Session</button>
+        <button id="btn-modal-done" class="btn" type="button">Keep Styling</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

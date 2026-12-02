@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+  <title>Wreck Lot · Web Genre Lab</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <a class="back-link" href="../">← Game Lab</a>
+      <div class="title-wrap">
+        <h1>Wreck Lot</h1>
+        <p>Short Destruction Vignette · 3 Scrapyard Stacks</p>
+      </div>
+      <button id="btn-mute" class="icon-btn" type="button" aria-label="Toggle sound" aria-pressed="false">🔊</button>
+    </header>
+
+    <section class="hud" aria-label="Destruction status">
+      <div class="stat">
+        <span>Wrecked</span>
+        <strong id="hud-pct">0%</strong>
+      </div>
+      <div class="stat">
+        <span>Shots</span>
+        <strong id="hud-shots">5</strong>
+      </div>
+      <div class="stat">
+        <span>Shattered</span>
+        <strong id="hud-broken">0 / 16</strong>
+      </div>
+      <div class="stat">
+        <span>Score</span>
+        <strong id="hud-score">0</strong>
+      </div>
+    </section>
+
+    <section class="stage-wrap">
+      <canvas id="game-canvas" width="640" height="400" aria-label="Wreck Lot destruction yard"></canvas>
+      <div id="end-overlay" class="overlay" hidden>
+        <div class="card" role="dialog" aria-modal="true" aria-labelledby="end-title">
+          <h2 id="end-title">Yard Smashed!</h2>
+          <p id="end-desc">Destruction: 0% · Score: 0</p>
+          <div class="card-actions">
+            <button id="btn-replay" class="btn primary" type="button">Reset Yard</button>
+            <button id="btn-next-yard" class="btn" type="button">Next Yard</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="row-3" role="group" aria-label="Yard layouts">
+      <button class="btn yard-btn active" data-yard="0" type="button">1 · Stack Tower</button>
+      <button class="btn yard-btn" data-yard="1" type="button">2 · Twin Sheds</button>
+      <button class="btn yard-btn" data-yard="2" type="button">3 · Domino Wall</button>
+    </section>
+
+    <section class="row-2" aria-label="Ammo selection">
+      <button id="btn-ammo-iron" class="btn active" type="button">Iron Ball (Heavy)</button>
+      <button id="btn-ammo-cluster" class="btn" type="button">Cluster Shot (Tap to Split)</button>
+    </section>
+
+    <section class="row-3" aria-label="Launcher actions">
+      <button id="btn-launch" class="btn primary" type="button">LAUNCH (Space)</button>
+      <button id="btn-split" class="btn" type="button">Split Cluster</button>
+      <button id="btn-reset" class="btn" type="button">Reset Yard (R)</button>
+    </section>
+
+    <p class="hint">Drag backward on the yard to sling a wrecking ball (or use Arrow keys + Space). Hit orange hazard barrels for chain blasts; tap Split Cluster mid-air!</p>
+  </main>
+
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

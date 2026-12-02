@@ -108,28 +108,38 @@ export function normalizeAngle(rad) {
   return a;
 }
 
+export const CANYON_FLOOR_Y = VIEW_H + 600;
+
 export function sampleTerrain(track, x) {
-  for (const [gStart, gEnd] of track.gaps) {
-    if (x > gStart && x < gEnd) {
-      return { y: Infinity, slope: 0, inGap: true };
-    }
-  }
   const pts = track.points;
-  if (x <= pts[0][0]) return { y: pts[0][1], slope: 0, inGap: false };
-  for (let i = 0; i < pts.length - 1; i++) {
-    const [x0, y0] = pts[i];
-    const [x1, y1] = pts[i + 1];
-    if (x >= x0 && x <= x1) {
-      const t = (x - x0) / Math.max(1, x1 - x0);
-      return {
-        y: y0 + (y1 - y0) * t,
-        slope: Math.atan2(y1 - y0, x1 - x0),
-        inGap: false
-      };
+  const safeX = Number.isFinite(x) ? x : pts[0][0];
+
+  let y = pts[pts.length - 1][1];
+  let slope = 0;
+
+  if (safeX <= pts[0][0]) {
+    y = pts[0][1];
+    slope = 0;
+  } else {
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [x0, y0] = pts[i];
+      const [x1, y1] = pts[i + 1];
+      if (safeX >= x0 && safeX <= x1) {
+        const t = (safeX - x0) / Math.max(1, x1 - x0);
+        y = y0 + (y1 - y0) * t;
+        slope = Math.atan2(y1 - y0, x1 - x0);
+        break;
+      }
     }
   }
-  const last = pts[pts.length - 1];
-  return { y: last[1], slope: 0, inGap: false };
+
+  for (const [gStart, gEnd] of track.gaps) {
+    if (safeX > gStart && safeX < gEnd) {
+      return { y: Math.max(y, CANYON_FLOOR_Y), slope: 0, inGap: true };
+    }
+  }
+
+  return { y, slope, inGap: false };
 }
 
 export function createTrackState(trackIndex = 0) {
@@ -217,16 +227,25 @@ export function stepTrack(state, input, dt) {
   const rearG = sampleTerrain(state.track, rearX);
   const frontG = sampleTerrain(state.track, frontX);
 
-  const rearPen = rearG.inGap ? -1 : (rearY + WHEEL_RADIUS) - rearG.y;
-  const frontPen = frontG.inGap ? -1 : (frontY + WHEEL_RADIUS) - frontG.y;
+  const MAX_GROUND_PEN = 40;
+  const rearPen = (rearY + WHEEL_RADIUS) - rearG.y;
+  const frontPen = (frontY + WHEEL_RADIUS) - frontG.y;
 
-  car.rearGround = rearPen >= -2;
-  car.frontGround = frontPen >= -2;
+  car.rearGround = !rearG.inGap && rearPen >= -2 && rearPen <= MAX_GROUND_PEN;
+  car.frontGround = !frontG.inGap && frontPen >= -2 && frontPen <= MAX_GROUND_PEN;
   car.grounded = car.rearGround || car.frontGround;
 
+  if (!car.grounded && ((!frontG.inGap && frontPen > MAX_GROUND_PEN) || (!rearG.inGap && rearPen > MAX_GROUND_PEN))) {
+    car.vx = 0;
+  }
+
   if (car.grounded) {
-    // Average slope & suspension lift
-    const pen = Math.max(0, rearPen, frontPen);
+    // Average slope & suspension lift (only from grounded wheels)
+    const pen = Math.max(
+      0,
+      car.rearGround ? rearPen : 0,
+      car.frontGround ? frontPen : 0
+    );
     car.y -= pen * 0.85;
     if (car.vy > 0) car.vy *= 0.25;
 
@@ -251,7 +270,8 @@ export function stepTrack(state, input, dt) {
     car.vx = Math.max(-200, Math.min(520, car.vx));
 
     // Align vertical velocity smoothly along slope when driving uphill/downhill
-    const slopeVy = Math.tan(targetSlope) * car.vx;
+    const clampedSlope = Math.max(-1.2, Math.min(1.2, targetSlope));
+    const slopeVy = Math.tan(clampedSlope) * car.vx;
     if (car.vy > slopeVy) {
       car.vy = slopeVy;
     }
