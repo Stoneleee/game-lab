@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+  <title>Tap Flop · Web Genre Lab</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <a class="back-link" href="../">← Game Lab</a>
+      <div class="title-wrap">
+        <h1>Tap Flop</h1>
+        <p>One tap to flip · Stick it or flop it</p>
+      </div>
+      <button id="btn-mute" class="icon-btn" type="button" aria-label="Toggle sound" aria-pressed="false">🔊</button>
+    </header>
+
+    <section class="hud">
+      <div class="stat">
+        <span>Score</span>
+        <strong id="hud-score">0</strong>
+      </div>
+      <div class="stat">
+        <span>Pads</span>
+        <strong id="hud-pads">0</strong>
+      </div>
+      <div class="stat">
+        <span>Best</span>
+        <strong id="hud-best">0</strong>
+      </div>
+    </section>
+
+    <section class="stage-wrap">
+      <canvas id="game-canvas" width="520" height="440" aria-label="Tap Flop one-tap flip physics toy"></canvas>
+    </section>
+
+    <button id="btn-action" class="action-btn" type="button">TAP TO FLIP (SPACE)</button>
+    <p class="hint">Tap when the swinging needle enters the green sweet spot. Instant retry on flop.</p>
+  </main>
+
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

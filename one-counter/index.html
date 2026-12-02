@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+  <title>One Counter · Web Genre Lab</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <a class="back-link" href="../">← Game Lab</a>
+      <div class="title-wrap">
+        <h1>One Counter</h1>
+        <p>Serve fast · Upgrade your counter</p>
+      </div>
+      <button id="btn-mute" class="icon-btn" type="button" aria-label="Toggle sound" aria-pressed="false">🔊</button>
+    </header>
+
+    <section class="hud">
+      <div class="stat coins">
+        <span>Coins</span>
+        <strong id="hud-coins">$0</strong>
+      </div>
+      <div class="stat">
+        <span>Served</span>
+        <strong id="hud-served">0</strong>
+      </div>
+      <div class="stat">
+        <span>Streak</span>
+        <strong id="hud-streak">0</strong>
+      </div>
+      <div class="stat">
+        <span>Shift</span>
+        <strong id="hud-time">2:30</strong>
+      </div>
+    </section>
+
+    <section class="counter-stage" aria-label="Service counter">
+      <div id="toast" class="toast">Tap a menu button (or customer) to start serving!</div>
+      <div id="slots-grid" class="slots-grid"></div>
+      <div class="prep-bar-wrap">
+        <span id="prep-label" class="prep-label">Counter Idle</span>
+        <div class="prep-track"><div id="prep-fill" class="prep-fill"></div></div>
+      </div>
+
+      <div id="end-overlay" class="overlay" hidden>
+        <div class="card" role="dialog" aria-modal="true" aria-labelledby="end-title">
+          <h2 id="end-title">Shift Complete!</h2>
+          <p id="end-desc">Earned $0 and served 0 customers.</p>
+          <div class="card-actions">
+            <button id="btn-endless" class="btn" type="button">Keep Going</button>
+            <button id="btn-restart" class="btn primary" type="button">New Shift</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="stations" class="stations" aria-label="Menu prep buttons"></section>
+
+    <div class="upgrades-title">Counter Upgrades</div>
+    <section id="upgrades" class="upgrades" aria-label="Counter upgrades"></section>
+
+    <p class="hint">Keys 1 / 2 / 3 brew items (or tap a customer directly). Serve fast for +35% speed tips!</p>
+  </main>
+
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

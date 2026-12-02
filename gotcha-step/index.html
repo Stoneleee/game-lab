@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+  <title>Gotcha Step · Web Genre Lab</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <a class="back-link" href="../">← Game Lab</a>
+      <div class="title-wrap">
+        <h1>Gotcha Step</h1>
+        <p id="level-subtitle">Level 1 · Totally Normal Hallway</p>
+      </div>
+      <button id="btn-mute" class="icon-btn" type="button" aria-label="Toggle sound" aria-pressed="false">🔊</button>
+    </header>
+
+    <section class="hud">
+      <div class="stat">
+        <span>Room</span>
+        <strong id="hud-level">1 / 10</strong>
+      </div>
+      <div class="stat">
+        <span>Pranked</span>
+        <strong id="hud-deaths">0</strong>
+      </div>
+      <div class="stat">
+        <span>Hint</span>
+        <strong id="hud-hint" style="font-size:12px;font-weight:600">Walk right</strong>
+      </div>
+    </section>
+
+    <section class="stage-wrap">
+      <canvas id="game-canvas" width="640" height="360" aria-label="Gotcha Step trap platformer"></canvas>
+      <div id="win-overlay" class="overlay" hidden>
+        <div class="card" role="dialog" aria-modal="true" aria-labelledby="win-title">
+          <h2 id="win-title">Outsmarted It!</h2>
+          <p id="win-desc">Ready for the next prank?</p>
+          <div class="card-actions">
+            <button id="btn-replay" class="btn" type="button">Replay</button>
+            <button id="btn-next" class="btn primary" type="button">Next Room</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="touch-bar" aria-label="Touch controls">
+      <div class="dpad">
+        <button id="touch-left" class="pad-btn" type="button" aria-label="Move Left">◀</button>
+        <button id="touch-right" class="pad-btn" type="button" aria-label="Move Right">▶</button>
+      </div>
+      <button id="touch-jump" class="pad-btn jump" type="button" aria-label="Jump">JUMP</button>
+    </section>
+
+    <section class="util-row">
+      <button id="btn-prev" class="btn" type="button">← Prev</button>
+      <button id="btn-restart" class="btn" type="button">Restart (R)</button>
+      <button id="btn-skip" class="btn" type="button">Next →</button>
+    </section>
+
+    <p class="hint">Arrow keys / WASD + Space on desktop, or touch buttons on mobile. Instant retry after every prank.</p>
+  </main>
+
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

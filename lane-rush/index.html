@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+  <title>Lane Rush · Web Genre Lab</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <a class="back-link" href="../">← Game Lab</a>
+      <div class="title-wrap">
+        <h1>Lane Rush</h1>
+        <p>3-lane dodge · Jump amber · Slide cyan</p>
+      </div>
+      <button id="btn-mute" class="icon-btn" type="button" aria-label="Toggle sound" aria-pressed="false">🔊</button>
+    </header>
+
+    <section class="hud">
+      <div class="stat">
+        <span>Score</span>
+        <strong id="hud-score">0</strong>
+      </div>
+      <div class="stat">
+        <span>Speed</span>
+        <strong id="hud-speed">1.0x</strong>
+      </div>
+      <div class="stat">
+        <span>Best</span>
+        <strong id="hud-best">0</strong>
+      </div>
+    </section>
+
+    <section class="stage-wrap">
+      <canvas id="runner-canvas" width="440" height="480" aria-label="Lane Rush 3-lane endless runner"></canvas>
+      <div id="crash-overlay" class="overlay" hidden>
+        <div class="card" role="dialog" aria-modal="true" aria-labelledby="crash-title">
+          <h2 id="crash-title">Wiped Out!</h2>
+          <p id="crash-desc">Slammed a red barrier!</p>
+          <button id="btn-retry" class="btn" type="button">Run Again (Space)</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="touch-controls" aria-label="Runner controls">
+      <button id="btn-left" class="ctrl-btn" type="button" aria-label="Lane Left">◀</button>
+      <button id="btn-jump" class="ctrl-btn jump" type="button">JUMP</button>
+      <button id="btn-slide" class="ctrl-btn slide" type="button">SLIDE</button>
+      <button id="btn-right" class="ctrl-btn" type="button" aria-label="Lane Right">▶</button>
+    </section>
+
+    <div class="legend">
+      <span>🟥 Dodge</span>
+      <span>🟧 Jump / Dodge</span>
+      <span>🟦 Slide / Dodge</span>
+      <span>🟡 +25</span>
+    </div>
+  </main>
+
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

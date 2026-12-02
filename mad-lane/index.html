@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+  <title>Mad Lane · Web Genre Lab</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <a class="back-link" href="../">← Game Lab</a>
+      <div class="title-wrap">
+        <h1>Mad Lane</h1>
+        <p id="track-subtitle">Track 1 · Warmup Hills</p>
+      </div>
+      <button id="btn-mute" class="icon-btn" type="button" aria-label="Toggle sound" aria-pressed="false">🔊</button>
+    </header>
+
+    <section class="hud">
+      <div class="stat">
+        <span>Track</span>
+        <strong id="hud-track">1 / 6</strong>
+      </div>
+      <div class="stat">
+        <span>Progress</span>
+        <strong id="hud-progress">0%</strong>
+      </div>
+      <div class="stat">
+        <span>Time</span>
+        <strong id="hud-time">0.0s</strong>
+      </div>
+    </section>
+
+    <section class="stage-wrap">
+      <canvas id="game-canvas" width="640" height="360" aria-label="Mad Lane physics obstacle track"></canvas>
+      <div id="result-overlay" class="overlay" hidden>
+        <div class="card" role="dialog" aria-modal="true" aria-labelledby="res-title">
+          <h2 id="res-title">Wrecked!</h2>
+          <p id="res-desc">Flipped the buggy!</p>
+          <div class="card-actions">
+            <button id="btn-retry" class="btn" type="button">Retry (R)</button>
+            <button id="btn-next" class="btn primary" type="button">Next Track</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="pedals" aria-label="Driving pedals">
+      <button id="pedal-brake" class="pedal brake" type="button">◀ BRAKE / TILT</button>
+      <button id="pedal-gas" class="pedal gas" type="button">GAS / TILT ▶</button>
+    </section>
+
+    <section class="util-row">
+      <button id="btn-prev" class="btn" type="button">← Prev</button>
+      <button id="btn-restart" class="btn" type="button">Restart (R)</button>
+      <button id="btn-skip" class="btn" type="button">Next →</button>
+    </section>
+
+    <p class="hint">Hold → / D for Gas (tilt back in air) and ← / A for Brake (tilt nose down). Press R or Space to retry fast.</p>
+  </main>
+
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

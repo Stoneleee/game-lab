@@ -78,5 +78,13 @@
   {"slug":"heat-kitchen","name":"热力小食堂","desc":"在一口共享热锅里摆食材，挨着的菜分同一口底火。","emoji":"🍲","cat":"益智"},
   {"slug":"salvage-rover","name":"回收救援车","desc":"三个槽拼一辆救援车，自动跑短路线，看承重和耗电。","emoji":"🚛","cat":"物理"},
   {"slug":"wind-garden","name":"风吹小花园","desc":"转动风机把种子吹进花床，灌木会改下一阵风的路。","emoji":"🌱","cat":"益智"},
-  {"slug":"shared-battery-arena","name":"共用电池球场","desc":"小球场进球，双方冲刺和射门共用一块电池。","emoji":"🔋","cat":"物理"}
+  {"slug":"shared-battery-arena","name":"共用电池球场","desc":"小球场进球，双方冲刺和射门共用一块电池。","emoji":"🔋","cat":"物理"},
+  {"slug":"park-jam","name":"Park Jam","desc":"Slide axis-locked vehicles out of the lot to clear a path for the red exit car.","emoji":"🚗","cat":"Web Genre Lab"},
+  {"slug":"gotcha-step","name":"Gotcha Step","desc":"Outsmart prank-filled trap rooms with collapsing floors, shy flags, and instant retries.","emoji":"😈","cat":"Web Genre Lab"},
+  {"slug":"tap-flop","name":"Tap Flop","desc":"Time one tap to flip across floating pads or enjoy hilarious ragdoll belly flops.","emoji":"🤸","cat":"Web Genre Lab"},
+  {"slug":"mad-lane","name":"Mad Lane","desc":"Drive a bouncy suspension buggy across short physics tracks with ramps, gaps, and boulders.","emoji":"🛻","cat":"Web Genre Lab"},
+  {"slug":"shift-vault","name":"Shift Vault","desc":"Glide a key core through vault rooms using heavy bolts and brass switches to stop on the gem.","emoji":"🔐","cat":"Web Genre Lab"},
+  {"slug":"drop-fusion","name":"Drop Fusion","desc":"Drop matching orbs into a glass well to fuse bigger tiers and trigger chain combos.","emoji":"🔮","cat":"Web Genre Lab"},
+  {"slug":"lane-rush","name":"Lane Rush","desc":"Switch across three lanes, jump hurdles, and slide under beams as the neon highway speeds up.","emoji":"⚡","cat":"Web Genre Lab"},
+  {"slug":"one-counter","name":"One Counter","desc":"Serve fast orders at a single coffee counter and buy upgrades to keep up with the rush.","emoji":"☕","cat":"Web Genre Lab"}
 ]
