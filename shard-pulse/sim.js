@@ -6,6 +6,13 @@
 // - 0-5s onboarding state machine + Chill Mode + Schema v2 safe save/migration
 
 import {
+  FREE_CLAIM_LIMITS,
+  convertCost2X,
+  convertCostOvertime,
+  countLevelsBought,
+  countNodesUnlocked,
+} from './rewards.js';
+import {
   SKILL_MAP,
   computeStats,
   createInitialLevels,
@@ -65,6 +72,7 @@ export const SHAPE_SPECS = {
   },
 };
 
+/** Lifetime-shard audit mark from the v2 sim. Not a clear gate. Clear is 63/63 only. */
 export const DEMO_SHARD_GOAL = 10000;
 export const MAX_SHAPES_HARD = 54;
 export const MAX_ARCS_PER_FRAME = 10;
@@ -93,8 +101,12 @@ export class ShardPulseSim {
     this.runCount = 0;
     this.bestRunShards = 0;
     this.recentRuns = [];
-    this.demoCompleteShown = false;
+    this.clearShown = false;
     this.endlessMode = false;
+    this.trialClaimed = false;
+    this.freeClaims = { double: 0, overtime: 0, laser: 0 };
+    this.preRunBank = 0;
+    this.laserSkippedFor = 0;
 
     // Persistent comfort & performance settings
     this.settings = {
@@ -281,8 +293,12 @@ export class ShardPulseSim {
       runCount: this.runCount,
       bestRunShards: this.bestRunShards,
       recentRuns: this.recentRuns.slice(-8),
-      demoCompleteShown: this.demoCompleteShown,
+      demoCompleteShown: this.clearShown,
+      clearShown: this.clearShown,
       endlessMode: this.endlessMode,
+      trialClaimed: this.trialClaimed,
+      trialLaserRuns: this.trialLaserRuns,
+      freeClaims: { ...this.freeClaims },
       settings: { ...this.settings },
     };
   }
@@ -309,8 +325,22 @@ export class ShardPulseSim {
     this.recentRuns = Array.isArray(data.recentRuns)
       ? data.recentRuns.map((x) => safeInt(x, 0)).slice(-8)
       : [];
-    this.demoCompleteShown = Boolean(data.demoCompleteShown);
-    this.endlessMode = Boolean(data.endlessMode);
+    const treeFull = isAllMaxed(fresh);
+    if (typeof data.clearShown === 'boolean') {
+      this.clearShown = data.clearShown;
+    } else {
+      this.clearShown = Boolean(data.demoCompleteShown) && treeFull;
+    }
+    this.endlessMode = Boolean(data.endlessMode) || this.clearShown;
+    this.trialClaimed = Boolean(data.trialClaimed);
+    this.trialLaserRuns = safeInt(data.trialLaserRuns, 0);
+    if (this.trialLaserRuns > 0) this.trialClaimed = true;
+    const claims = data.freeClaims && typeof data.freeClaims === 'object' ? data.freeClaims : {};
+    this.freeClaims = {
+      double: safeInt(claims.double, 0),
+      overtime: safeInt(claims.overtime, 0),
+      laser: safeInt(claims.laser, 0),
+    };
 
     // Schema v2 settings with safe v1 fallback
     if (data.settings && typeof data.settings === 'object') {
@@ -322,8 +352,11 @@ export class ShardPulseSim {
 
     this.lastRunDoubled = false;
     this.lastRunSummary = null;
+    this.laserSkippedFor = 0;
     this.stats = computeStats(this.levels, { chillMode: this.settings.chillMode });
     this.startRun(this.runCount === 0);
+    if (treeFull) this.endlessMode = true;
+    this.checkCoreClear();
     return true;
   }
 
@@ -334,9 +367,13 @@ export class ShardPulseSim {
     this.runCount = 0;
     this.bestRunShards = 0;
     this.recentRuns = [];
-    this.demoCompleteShown = false;
+    this.clearShown = false;
     this.endlessMode = false;
+    this.trialClaimed = false;
     this.trialLaserRuns = 0;
+    this.freeClaims = { double: 0, overtime: 0, laser: 0 };
+    this.preRunBank = 0;
+    this.laserSkippedFor = 0;
     this.settlementSeq = 0;
     this.lastRunDoubled = false;
     this.lastRunSummary = null;
@@ -346,25 +383,52 @@ export class ShardPulseSim {
 
   buySkill(id) {
     if (this.inRunTreeOpen) return false;
+    if (this.purchasesBlocked()) return false;
     const lv = this.levels[id] || 0;
     if (!isSkillUnlocked(id, this.levels)) return false;
     const cost = getSkillCost(id, lv);
     if (!Number.isFinite(cost) || this.shards < cost) return false;
     this.shards -= cost;
+    this._notePacketSpend(cost);
     this.levels[id] = lv + 1;
     this.stats = computeStats(this.levels, {
       trialLaserCount: this.trialLaserRuns > 0 ? 2 : 0,
       chillMode: this.settings.chillMode,
     });
     this.events.onUpgrade?.(id, lv + 1);
-    this._checkDemoComplete();
+    this.checkCoreClear();
     return true;
   }
 
-  canOfferDoubleRun() {
-    if (this.phase !== 'tree' || this.inRunTreeOpen) return false;
+  purchasesBlocked() {
+    return this.canOfferDoubleRun();
+  }
+
+  _notePacketSpend(cost) {
     const summary = this.lastRunSummary;
-    if (!summary || summary.doubleClaimed || this.lastRunDoubled) return false;
+    if (!summary || summary.doubleClaimed || summary.doubleResolved) return;
+    const room = summary.packetRemaining ?? summary.baseShards ?? 0;
+    const take = Math.min(Math.floor(cost), room);
+    summary.packetRemaining = room - take;
+  }
+
+  _debitPreRun(cost) {
+    const c = Math.floor(cost);
+    if (!Number.isFinite(c) || c <= 0) return false;
+    if (this.preRunBank < c || this.shards < c) return false;
+    this.preRunBank -= c;
+    this.shards -= c;
+    return true;
+  }
+
+  _refundPreRun(cost) {
+    const c = Math.floor(cost);
+    if (!Number.isFinite(c) || c <= 0) return;
+    this.preRunBank += c;
+    this.shards += c;
+  }
+
+  _doubleScoreEligible(summary) {
     const snapshot = summary.baseShards;
     if (!Number.isFinite(snapshot) || snapshot <= 0) return false;
     const avg =
@@ -374,30 +438,114 @@ export class ShardPulseSim {
     return summary.isNewBest || (avg > 0 && snapshot >= avg * 1.5);
   }
 
+  canOfferDoubleRun() {
+    if (this.phase !== 'tree' || this.inRunTreeOpen) return false;
+    const summary = this.lastRunSummary;
+    if (!summary || summary.doubleClaimed || summary.doubleResolved || this.lastRunDoubled) return false;
+    if ((summary.packetRemaining ?? summary.baseShards ?? 0) <= 0) return false;
+    return this._doubleScoreEligible(summary);
+  }
+
   getDoubleRunPayout() {
     if (!this.canOfferDoubleRun()) return 0;
-    return this.lastRunSummary.baseShards;
+    return this.lastRunSummary.packetRemaining ?? this.lastRunSummary.baseShards;
   }
 
   applyDoubleRun() {
     if (this.phase !== 'tree' || this.inRunTreeOpen) return 0;
     const summary = this.lastRunSummary;
-    if (!summary || summary.doubleClaimed || this.lastRunDoubled) return 0;
-    const bonus = summary.baseShards;
+    if (!summary || summary.doubleClaimed || summary.doubleResolved || this.lastRunDoubled) return 0;
+    const bonus = summary.packetRemaining ?? summary.baseShards;
     if (!Number.isFinite(bonus) || bonus <= 0) return 0;
     this.shards += bonus;
     this.lifetimeShards += bonus;
-    summary.shards = bonus * 2;
+    summary.shards = (summary.baseShards - bonus) + bonus * 2;
+    summary.packetRemaining = 0;
     summary.doubleClaimed = true;
+    summary.doubleResolved = true;
     this.lastRunDoubled = true;
-    this._checkDemoComplete();
+    this.checkCoreClear();
     return bonus;
   }
 
-  activateTrialLasers() {
+  skipDoubleRun() {
+    if (this.phase !== 'tree' || this.inRunTreeOpen) return false;
+    const summary = this.lastRunSummary;
+    if (!summary || summary.doubleResolved || summary.doubleClaimed) return false;
+    summary.doubleResolved = true;
+    return true;
+  }
+
+  claimDoubleRun() {
+    if (!this.canOfferDoubleRun()) return 0;
+    if (this.freeClaims.double >= FREE_CLAIM_LIMITS.double) return 0;
+    const bonus = this.applyDoubleRun();
+    if (bonus > 0) this.freeClaims.double += 1;
+    return bonus;
+  }
+
+  convertDoubleRun() {
+    if (!this.canOfferDoubleRun()) return 0;
+    const cost = convertCost2X(this.lastRunSummary.baseShards);
+    if (!this._debitPreRun(cost)) return 0;
+    const bonus = this.applyDoubleRun();
+    if (!bonus) this._refundPreRun(cost);
+    return bonus;
+  }
+
+  canOfferLaser() {
+    if (this.phase !== 'tree' || this.inRunTreeOpen) return false;
+    if (this.trialClaimed || this.trialLaserRuns > 0) return false;
     if ((this.levels.B4 || 0) > 0) return false;
+    if (!this.lastRunSummary) return false;
+    if (this.laserSkippedFor === this.lastRunSummary.settlementId) return false;
+    return true;
+  }
+
+  claimLaser() {
+    if (!this.canOfferLaser()) return false;
+    if (this.freeClaims.laser >= FREE_CLAIM_LIMITS.laser) return false;
+    this.freeClaims.laser += 1;
+    this.trialClaimed = true;
     this.trialLaserRuns = 1;
     return true;
+  }
+
+  grantLaserFromAd() {
+    if (!this.canOfferLaser()) return false;
+    this.trialClaimed = true;
+    this.trialLaserRuns = 1;
+    return true;
+  }
+
+  skipLaser() {
+    if (!this.canOfferLaser()) return false;
+    this.laserSkippedFor = this.lastRunSummary.settlementId;
+    return true;
+  }
+
+  claimOvertime() {
+    if (this.phase !== 'overtime_prompt') return false;
+    if (this.freeClaims.overtime >= FREE_CLAIM_LIMITS.overtime) return false;
+    if (!this.grantOvertime(15)) return false;
+    this.freeClaims.overtime += 1;
+    return true;
+  }
+
+  convertOvertime() {
+    if (this.phase !== 'overtime_prompt') return false;
+    const cost = convertCostOvertime(this.runShards);
+    if (!this._debitPreRun(cost)) return false;
+    if (!this.grantOvertime(15)) {
+      this._refundPreRun(cost);
+      return false;
+    }
+    return true;
+  }
+
+  skipOvertime() {
+    if (this.phase !== 'overtime_prompt') return false;
+    return this.endRun(false);
   }
 
   grantOvertime(seconds = 15) {
@@ -409,8 +557,11 @@ export class ShardPulseSim {
     this.overtimeUsedThisRun = true;
     this.timeLeft = seconds;
     this.maxTime = Math.max(this.maxTime, seconds);
-    this.overdriveTimer = Math.max(this.overdriveTimer, Math.min(seconds, 8));
-    this.events.onOverdrive?.();
+    if (this.stats.overdriveLevel > 0) {
+      const fx = Math.min(8, this.stats.overdriveDuration || 8);
+      this.overdriveTimer = Math.max(this.overdriveTimer, fx);
+      this.events.onOverdrive?.();
+    }
     return true;
   }
 
@@ -422,6 +573,7 @@ export class ShardPulseSim {
       trialLaserCount: trialLasers,
       chillMode: this.settings.chillMode,
     });
+    this.preRunBank = Math.floor(this.shards);
     this.phase = 'arena';
     this._pauseReasons.clear();
     this.paused = false;
@@ -571,7 +723,9 @@ export class ShardPulseSim {
       settlementId: this.settlementSeq,
       baseShards: settledShards,
       shards: settledShards,
+      packetRemaining: settledShards,
       doubleClaimed: false,
+      doubleResolved: false,
       kills: this.runKills,
       isNewBest,
       early,
@@ -579,20 +733,21 @@ export class ShardPulseSim {
 
     this.phase = 'tree';
     this.events.onRoundEnd?.(this.lastRunSummary);
-    this._checkDemoComplete();
+    this.checkCoreClear();
     return true;
   }
 
-  _checkDemoComplete() {
-    if (this.demoCompleteShown) return;
-    if (this.lifetimeShards >= DEMO_SHARD_GOAL || isAllMaxed(this.levels)) {
-      this.demoCompleteShown = true;
-      this.events.onDemoComplete?.({
-        lifetimeShards: this.lifetimeShards,
-        runCount: this.runCount,
-        allMaxed: isAllMaxed(this.levels),
-      });
-    }
+  checkCoreClear() {
+    if (this.clearShown) return false;
+    if (!isAllMaxed(this.levels)) return false;
+    this.clearShown = true;
+    this.endlessMode = true;
+    this.events.onCoreClear?.({
+      runCount: this.runCount,
+      levelsBought: countLevelsBought(this.levels),
+      nodesUnlocked: countNodesUnlocked(this.levels),
+    });
+    return true;
   }
 
   _pickSpawnType(initialWave = false) {
@@ -957,8 +1112,7 @@ export class ShardPulseSim {
         if (
           !this.overtimeUsedThisRun &&
           this.runCount >= 2 &&
-          this.runCount % 3 === 2 &&
-          this.overdriveTimer > 0
+          this.runCount % 3 === 2
         ) {
           this.phase = 'overtime_prompt';
           this.events.onOvertimeOffer?.();

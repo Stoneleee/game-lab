@@ -401,7 +401,7 @@ export class ArenaRenderer {
     ctx.fillText('MOVE / DRAG TO BREAK', cx, cy - 8);
     ctx.fillStyle = 'rgba(154, 194, 232, 0.9)';
     ctx.font = '500 13px system-ui, "PingFang SC", sans-serif';
-    ctx.fillText('滑动即自动攻击（无需点击）· 命中后开始计时', cx, cy + 16);
+    ctx.fillText('Hover to attack. The timer starts on your first hit.', cx, cy + 16);
     ctx.restore();
   }
 

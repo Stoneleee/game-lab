@@ -1,5 +1,7 @@
 # SHARD PULSE（碎片脉冲）v2 玩法设计与技术规格说明书
 
+> **v1 ship note (2026-12-05):** the playable contract is in [README.md](./README.md). Clear is 63/63 nodes only. The 10,000 lifetime-shard line below is a retired demo gate, kept here as history.
+
 > **版本**：v2.0（已落地并同步至 `shard-pulse/` 可玩 Demo）  
 > **审查依据**：结合海外 `itch.io` 同类微增量爆款（*A Game About Feeding A Black Hole*、*Chop Chains*、*Snakecremental*、*Coreward*、*Astro Prospector*、*PACHINCRO* 等）评论区真实玩家爽点与高频差评，针对 v1 设计稿完成 7 大维度的深度重构与工程化定稿。
 

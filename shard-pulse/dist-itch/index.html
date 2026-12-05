@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+  <meta name="description" content="SHARD PULSE: a thirty-second neon arena. Break shapes, fill the Pulse Core, and chase a best run." />
+  <meta name="theme-color" content="#0B1020" />
+  <title>SHARD PULSE</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230B1020'/%3E%3Crect x='8' y='8' width='16' height='16' rx='3' fill='%2322E5FF'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <div id="app">
+    <canvas id="arena-canvas" aria-label="SHARD PULSE arena"></canvas>
+
+    <header id="hud" aria-label="Game status">
+      <div class="hud-left">
+        <div class="brand">
+          <h1>SHARD PULSE</h1>
+          <span class="brand-sub">
+            <span class="tagline">Thirty-second neon arena</span>
+            <em id="endless-pill" class="mode-tag endless-tag" hidden>ENDLESS</em>
+            <em id="mode-pill" class="mode-tag" hidden>CHILL</em>
+          </span>
+        </div>
+      </div>
+
+      <div class="hud-center">
+        <div id="timer-box" class="metric metric-timer">
+          <span id="hud-timer-label" class="metric-label">TIME</span>
+          <strong id="hud-timer">30.0s</strong>
+        </div>
+        <div class="metric metric-shards">
+          <span class="metric-label">RUN</span>
+          <strong id="hud-run-shards">+0</strong>
+        </div>
+        <div class="metric metric-total">
+          <span class="metric-label">SHARDS</span>
+          <strong id="hud-total-shards">0</strong>
+        </div>
+        <div id="overdrive-box" class="metric metric-od" hidden>
+          <span class="metric-label">OVERDRIVE</span>
+          <div class="od-bar"><span id="od-fill"></span></div>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <button id="btn-cashout" class="hud-btn" type="button" title="Skill tree preview. Pauses the run and does not settle.">
+          <span>SKILL TREE</span>
+          <span id="hud-upgrade-badge" class="up-badge" hidden>UPGRADES 0</span>
+        </button>
+        <button id="btn-pause" class="icon-btn" type="button" aria-pressed="false" aria-label="PAUSE" title="PAUSE (Esc)">⏸</button>
+        <button id="btn-settings" class="icon-btn" type="button" aria-expanded="false" aria-controls="settings-popover" title="Display and mode">⚙</button>
+        <button id="btn-mute" class="icon-btn" type="button" aria-pressed="false" title="Mute">🔊</button>
+      </div>
+    </header>
+
+    <aside id="settings-popover" hidden aria-label="Display and mode">
+      <div class="set-head">
+        <div class="set-title">DISPLAY &amp; MODE</div>
+        <button id="btn-close-settings" class="set-close-btn" type="button" aria-label="Close settings">✕</button>
+      </div>
+      <div id="set-pause-note" class="set-pause-note" hidden>Timer stays paused until you press RESUME.</div>
+      <label class="set-row">
+        <span>
+          <strong>Chill Mode</strong>
+          <small>+10s duration · +25% shards · −20% enemy HP</small>
+        </span>
+        <input id="opt-chill" type="checkbox" />
+      </label>
+      <label class="set-row">
+        <span>
+          <strong>Hide Damage Numbers</strong>
+          <small>Keep late-game explosions readable</small>
+        </span>
+        <input id="opt-hide-numbers" type="checkbox" />
+      </label>
+      <label class="set-row">
+        <span>
+          <strong>Reduced FX</strong>
+          <small>Fewer particles, no screen shake</small>
+        </span>
+        <input id="opt-reduced-fx" type="checkbox" />
+      </label>
+      <div class="set-links">
+        <button id="btn-privacy" class="ghost-btn" type="button">Privacy Policy</button>
+        <button id="btn-credits" class="ghost-btn" type="button">Credits</button>
+        <button id="btn-reset-save" class="ghost-btn" type="button">Reset Save</button>
+      </div>
+      <div class="set-foot">Progress saves automatically. Switching tabs pauses the run.</div>
+    </aside>
+
+    <div id="pause-overlay" hidden>
+      <div class="pause-card" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+        <h2 id="pause-title">PAUSED</h2>
+        <p id="pause-desc">Your run is frozen. The timer is not counting down.</p>
+        <div class="pause-actions">
+          <button id="btn-resume" class="play-btn" type="button">RESUME</button>
+          <button id="btn-end-run" class="end-run-btn" type="button">END RUN</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="overtime-banner" hidden>
+      <div class="ot-card" role="dialog" aria-modal="true" aria-labelledby="ot-title">
+        <span id="ot-title" class="ot-title">CLAIM +15s</span>
+        <span id="ot-sub" class="ot-sub">Skip to settle this run</span>
+        <div class="ot-actions">
+          <button id="btn-ot-primary" class="bonus-btn" type="button"></button>
+          <button id="btn-ot-convert" class="bonus-btn" type="button" hidden></button>
+          <button id="btn-ot-skip" class="ghost-btn" type="button">SKIP</button>
+        </div>
+        <p id="ot-error" class="reward-error" hidden></p>
+      </div>
+    </div>
+
+    <section id="tree-overlay" hidden aria-label="Skill tree">
+      <div class="tree-shell">
+        <div class="tree-header">
+          <div class="summary-group">
+            <div class="summary-title">
+              <span id="summary-run-label">SKILL TREE</span>
+              <span id="summary-pb" class="pb-tag" hidden>NEW BEST</span>
+            </div>
+            <div class="summary-stats">
+              <span>RUN <strong id="summary-run-shards">+0</strong> ◆</span>
+              <span>BANK <strong id="tree-total-shards">0</strong> ◆</span>
+            </div>
+            <div class="core-progress">
+              <div class="core-progress-label">
+                <span id="tree-goal-pct">CORE 0 / 63</span>
+                <span id="tree-systems">0 / 15 SYSTEMS ONLINE</span>
+              </div>
+              <div class="core-bar" aria-hidden="true"><span id="core-bar-fill"></span></div>
+            </div>
+            <div id="summary-career" class="summary-career"></div>
+          </div>
+
+          <div class="tree-actions-top">
+            <div id="reward-row" class="reward-row" hidden>
+              <button id="btn-reward-primary" class="bonus-btn" type="button" hidden></button>
+              <button id="btn-reward-convert" class="bonus-btn" type="button" hidden></button>
+              <button id="btn-reward-skip" class="ghost-btn" type="button">SKIP</button>
+            </div>
+            <button id="btn-trial-laser" class="bonus-btn bonus-amber" type="button" hidden>TRY 2 LASER TURRETS</button>
+            <button id="btn-trial-skip" class="ghost-btn" type="button" hidden>SKIP</button>
+            <p id="reward-error" class="reward-error" hidden></p>
+            <button id="btn-tree-chill" class="ghost-btn" type="button">Mode: Standard</button>
+          </div>
+        </div>
+
+        <div class="tree-legend-row" aria-hidden="true">
+          <div class="branch-legend">
+            <span><i style="background:#22E5FF"></i>MANUAL</span>
+            <span><i style="background:#FF9F1C"></i>AUTO</span>
+            <span><i style="background:#FF2E93"></i>ECO</span>
+            <span><i style="background:#FFD700"></i>BURST</span>
+          </div>
+          <div class="state-legend">
+            <span class="st-dot st-afford">Affordable</span>
+            <span class="st-dot st-max">★ Maxed</span>
+            <span class="st-dot st-lock">Locked</span>
+          </div>
+        </div>
+
+        <div id="tree-viewport">
+          <svg id="tree-edges" viewBox="-100 -100 200 200" preserveAspectRatio="none"></svg>
+          <div id="tree-nodes"></div>
+        </div>
+
+        <footer class="tree-footer">
+          <div id="node-inspector">
+            <div class="insp-main">
+              <div class="insp-title-row">
+                <strong id="insp-name">Core Pulse</strong>
+                <span id="insp-level">Lv.0 / 5</span>
+                <span id="insp-status" class="insp-status">READY</span>
+              </div>
+              <p id="insp-desc">Pulse base damage jumps</p>
+              <p id="insp-next" class="insp-next"></p>
+            </div>
+            <button id="btn-buy-node" class="buy-btn" type="button">UPGRADE ◆ 5</button>
+          </div>
+
+          <button id="btn-play-again" class="play-btn" type="button">
+            <span id="play-again-text">PLAY AGAIN</span>
+            <kbd id="play-again-key">SPACE</kbd>
+          </button>
+        </footer>
+      </div>
+    </section>
+
+    <div id="complete-modal" hidden>
+      <div class="complete-card" role="dialog" aria-modal="true" aria-labelledby="complete-title">
+        <div class="complete-badge">CORE STABILIZED</div>
+        <h2 id="complete-title">Pulse Core complete</h2>
+        <p id="complete-body"></p>
+        <div class="complete-actions">
+          <button id="btn-endless" class="play-btn" type="button">CONTINUE</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="legal-modal" hidden>
+      <div class="legal-card" role="dialog" aria-modal="true" aria-labelledby="legal-title">
+        <h2 id="legal-title">Privacy Policy</h2>
+        <div id="legal-body"></div>
+        <button id="btn-legal-close" class="play-btn" type="button">CLOSE</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./pack-config.js"></script>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

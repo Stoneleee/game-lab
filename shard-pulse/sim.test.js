@@ -7,6 +7,7 @@ import {
   MAX_SHAPES_HARD,
   ShardPulseSim,
 } from './sim.js';
+import { hudDisplay } from './rewards.js';
 
 function makeDeterministicRng(seed = 42) {
   let s = seed;
@@ -134,6 +135,7 @@ test('15-run full progression audit verifies Run 1 >= 20 shards and Demo Complet
       steps++;
     }
     if (sim.phase === 'overtime_prompt') sim.endRun(false);
+    if (sim.purchasesBlocked()) sim.skipDoubleRun();
 
     const runEarned = sim.lastRunSummary.shards;
     let bought = [];
@@ -314,31 +316,28 @@ test('2X shards doubles the immutable settlement snapshot regardless of post-set
   const settledRunShards = sim.lastRunSummary.baseShards;
   assert.ok(settledRunShards >= 20, `Expected >= 20 shards in Run 1, got ${settledRunShards}`);
   assert.equal(sim.canOfferDoubleRun(), true);
+  assert.equal(sim.purchasesBlocked(), true);
   assert.equal(sim.getDoubleRunPayout(), settledRunShards);
 
-  // Spend shards after settlement before claiming 2X
-  assert.equal(sim.buySkill('C0'), true); // -5
-  assert.equal(sim.buySkill('B1'), true); // -15
-  const walletAfterSpend = sim.shards;
-  assert.equal(walletAfterSpend, settledRunShards - 20);
-
-  // 2X payout must still match the pre-spend settlement snapshot, NOT post-spend wallet
-  assert.equal(sim.getDoubleRunPayout(), settledRunShards);
+  // v1: purchases stay locked until the 2X offer is resolved. The payout is the
+  // unspent settlement packet, which is the full snapshot when nothing was spent.
+  assert.equal(sim.buySkill('C0'), false);
   const bonus = sim.applyDoubleRun();
   assert.equal(bonus, settledRunShards);
-  assert.equal(sim.shards, walletAfterSpend + settledRunShards);
+  assert.equal(sim.shards, settledRunShards * 2);
   assert.equal(sim.lifetimeShards, settledRunShards * 2);
   assert.equal(sim.lastRunSummary.doubleClaimed, true);
   assert.equal(sim.canOfferDoubleRun(), false);
+  assert.equal(sim.purchasesBlocked(), false);
+  assert.equal(sim.buySkill('C0'), true);
 
   // Second 2X claim for the same settlement must be rejected
   assert.equal(sim.applyDoubleRun(), 0);
-  assert.equal(sim.shards, walletAfterSpend + settledRunShards);
+  assert.equal(sim.shards, settledRunShards * 2 - 5);
 
-  // Carryover wallet test: Run 2 starts with leftover wallet shards, earns more, spends, then claims 2X
-  sim.shards = 200; // pre-run carryover wallet
+  // Carryover wallet: Run 2 starts with banked shards. 2X adds only that run's packet.
+  sim.shards = 200;
   sim.startRun(false);
-  // Previous settlement cannot be claimed during a new run
   assert.equal(sim.canOfferDoubleRun(), false);
   assert.equal(sim.applyDoubleRun(), 0);
 
@@ -353,19 +352,275 @@ test('2X shards doubles the immutable settlement snapshot regardless of post-set
 
   const run2Snapshot = sim.lastRunSummary.baseShards;
   assert.ok(run2Snapshot > 0);
-  const walletBeforeRun2Spend = sim.shards;
-  assert.equal(walletBeforeRun2Spend, 200 + run2Snapshot);
+  const walletBefore = sim.shards;
+  assert.equal(walletBefore, 200 + run2Snapshot);
+  if (sim.purchasesBlocked()) assert.equal(sim.buySkill('A1'), false);
 
-  // Spend heavily from wallet (more than carryover or run earnings)
-  sim.buySkill('C0');
-  sim.buySkill('A1');
-  sim.buySkill('E1');
-  const walletAfterRun2Spend = sim.shards;
-  assert.ok(walletAfterRun2Spend < walletBeforeRun2Spend);
-
-  // 2X payout must equal Run 2's snapshot only (not carryover + run, not post-spend wallet)
   const bonus2 = sim.applyDoubleRun();
   assert.equal(bonus2, run2Snapshot);
-  assert.equal(sim.shards, walletAfterRun2Spend + run2Snapshot);
+  assert.equal(sim.shards, walletBefore + run2Snapshot);
   assert.equal(sim.applyDoubleRun(), 0);
+});
+
+test('2X only doubles the unspent settlement packet and a skip unlocks purchases', () => {
+  const sim = new ShardPulseSim({ width: 960, height: 640, rng: makeDeterministicRng(31) });
+  let steps = 0;
+  while (sim.phase === 'arena' && steps < 2000) {
+    if (sim.shapes.length > 0) sim.setCursor(sim.shapes[0].x, sim.shapes[0].y, true);
+    sim.step(1 / 30);
+    steps++;
+  }
+  if (sim.phase === 'overtime_prompt') sim.endRun(false);
+  const settled = sim.lastRunSummary.baseShards;
+  assert.equal(sim.purchasesBlocked(), true);
+
+  // Forced spend of part of the packet: double the remainder only, never refund.
+  sim.lastRunSummary.packetRemaining = settled - 20;
+  sim.shards -= 20;
+  assert.equal(sim.getDoubleRunPayout(), settled - 20);
+  const bonus = sim.applyDoubleRun();
+  assert.equal(bonus, settled - 20);
+  assert.equal(sim.shards, settled - 20 + (settled - 20));
+  assert.equal(sim.applyDoubleRun(), 0);
+
+  sim.shards = 30;
+  sim.startRun(false);
+  steps = 0;
+  while (sim.phase === 'arena' && steps < 2000) {
+    if (sim.shapes.length > 0) sim.setCursor(sim.shapes[0].x, sim.shapes[0].y, true);
+    sim.step(1 / 30);
+    steps++;
+  }
+  if (sim.phase === 'overtime_prompt') sim.endRun(false);
+  if (sim.purchasesBlocked()) {
+    assert.equal(sim.skipDoubleRun(), true);
+    assert.equal(sim.purchasesBlocked(), false);
+    assert.equal(sim.applyDoubleRun(), 0);
+    assert.equal(sim.buySkill('C0'), true);
+  }
+});
+
+test('Clear is 63/63 only — 10000 lifetime shards do not clear', () => {
+  const sim = new ShardPulseSim({ width: 960, height: 640, rng: makeDeterministicRng(4) });
+  let clears = 0;
+  sim.events.onCoreClear = () => {
+    clears += 1;
+  };
+  sim.lifetimeShards = 10000;
+  sim.shards = 10000;
+  assert.equal(sim.checkCoreClear(), false);
+  assert.equal(sim.clearShown, false);
+  assert.equal(clears, 0);
+
+  for (const node of SKILL_NODES) sim.levels[node.id] = node.maxLevel;
+  assert.equal(sim.checkCoreClear(), true);
+  assert.equal(sim.clearShown, true);
+  assert.equal(sim.endlessMode, true);
+  assert.equal(clears, 1);
+  assert.equal(sim.checkCoreClear(), false);
+  assert.equal(clears, 1);
+});
+
+test('+15s offers without Overdrive; skip and a failed claim grant no time', () => {
+  const sim = new ShardPulseSim({ width: 960, height: 640, rng: makeDeterministicRng(8) });
+  sim.runCount = 0;
+  sim.timerStarted = true;
+  sim.timeLeft = 0.01;
+  sim.step(0.05);
+  assert.equal(sim.phase, 'tree', 'Run 1 must settle instead of offering +15s');
+
+  const prompt = new ShardPulseSim({ width: 960, height: 640, rng: makeDeterministicRng(8) });
+  prompt.runCount = 2;
+  prompt.timerStarted = true;
+  prompt.timeLeft = 0.02;
+  prompt.overdriveTimer = 0;
+  prompt.stats.overdriveLevel = 0;
+  prompt.phase = 'arena';
+  prompt.paused = false;
+  prompt.step(0.05);
+  assert.equal(prompt.phase, 'overtime_prompt');
+  assert.equal(prompt.skipOvertime(), true);
+  assert.equal(prompt.phase, 'tree');
+  assert.notEqual(prompt.timeLeft, 15);
+
+  const granted = new ShardPulseSim({ width: 960, height: 640, rng: makeDeterministicRng(8) });
+  granted.runCount = 2;
+  granted.timerStarted = true;
+  granted.timeLeft = 0.02;
+  granted.stats.overdriveLevel = 0;
+  granted.overdriveTimer = 0;
+  granted.phase = 'arena';
+  granted.step(0.05);
+  assert.equal(granted.claimOvertime(), true);
+  assert.equal(granted.timeLeft, 15);
+  assert.equal(granted.overdriveTimer, 0);
+  assert.equal(granted.freeClaims.overtime, 1);
+  granted.freeClaims.overtime = 5;
+  granted.phase = 'overtime_prompt';
+  granted.overtimeUsedThisRun = false;
+  assert.equal(granted.claimOvertime(), false);
+
+  const burst = new ShardPulseSim({ width: 960, height: 640, rng: makeDeterministicRng(8) });
+  burst.runCount = 2;
+  burst.timerStarted = true;
+  burst.timeLeft = 0.02;
+  burst.stats.overdriveLevel = 1;
+  burst.stats.overdriveDuration = 6;
+  burst.overdriveTimer = 0;
+  burst.phase = 'arena';
+  burst.step(0.05);
+  assert.equal(burst.claimOvertime(), true);
+  assert.equal(burst.overdriveTimer, 6);
+});
+
+test('Laser trial is once per save, persisted, and has no convert path', () => {
+  const sim = new ShardPulseSim({ width: 960, height: 640, rng: makeDeterministicRng(9) });
+  sim.setCursor(sim.shapes[0].x, sim.shapes[0].y, true);
+  sim.step(0.05);
+  assert.equal(sim.openInRunSkillTree(), true);
+  assert.equal(sim.claimLaser(), false);
+  assert.equal(sim.claimDoubleRun(), 0);
+  assert.equal(sim.runCount, 0);
+  sim.closeInRunSkillTree();
+
+  assert.equal(sim.endRun(true), true);
+  assert.equal(sim.claimLaser(), true);
+  assert.equal(sim.freeClaims.laser, 1);
+  assert.equal(sim.claimLaser(), false);
+  const raw = sim.exportSave();
+  assert.equal(raw.trialClaimed, true);
+  assert.equal(raw.trialLaserRuns, 1);
+
+  const loaded = new ShardPulseSim({ width: 960, height: 640, rng: makeDeterministicRng(9) });
+  assert.equal(loaded.importSave(raw), true);
+  assert.equal(loaded.trialClaimed, true);
+  assert.equal(loaded.lasers.length, 2);
+  assert.equal(loaded.canOfferLaser(), false);
+  assert.equal(loaded.claimLaser(), false);
+  assert.equal(loaded.exportSave().trialLaserRuns, 0);
+});
+
+test('Convert pays from the pre-run bank and does not spend a free-claim', () => {
+  const sim = new ShardPulseSim({ width: 960, height: 640, rng: makeDeterministicRng(12) });
+  let steps = 0;
+  while (sim.phase === 'arena' && steps < 2000) {
+    if (sim.shapes.length > 0) sim.setCursor(sim.shapes[0].x, sim.shapes[0].y, true);
+    sim.step(1 / 30);
+    steps++;
+  }
+  if (sim.phase === 'overtime_prompt') sim.endRun(false);
+  assert.equal(sim.canOfferDoubleRun(), true);
+  sim.preRunBank = 0;
+  assert.equal(sim.convertDoubleRun(), 0);
+  assert.equal(sim.canOfferDoubleRun(), true);
+
+  sim.preRunBank = 80;
+  sim.shards += 80;
+  const claimsBefore = sim.freeClaims.double;
+  const bonus = sim.convertDoubleRun();
+  assert.ok(bonus > 0);
+  assert.equal(sim.freeClaims.double, claimsBefore);
+  assert.equal(sim.canOfferDoubleRun(), false);
+});
+
+test('v2 save migration keeps shards and levels and defaults ship fields', () => {
+  const sim = new ShardPulseSim({ width: 960, height: 640, rng: makeDeterministicRng(14) });
+  const v2 = {
+    v: 2,
+    shards: 400,
+    lifetimeShards: 900,
+    levels: { C0: 3, B1: 2 },
+    runCount: 4,
+    bestRunShards: 80,
+    recentRuns: [10, 40, 80],
+    demoCompleteShown: true,
+    endlessMode: false,
+    settings: { chillMode: true, hideNumbers: true, reducedFx: false, muted: true },
+  };
+  assert.equal(sim.importSave(v2), true);
+  assert.equal(sim.shards, 400);
+  assert.equal(sim.levels.C0, 3);
+  assert.equal(sim.levels.B1, 2);
+  assert.equal(sim.levels.A1, 0);
+  assert.equal(sim.runCount, 4);
+  assert.equal(sim.bestRunShards, 80);
+  assert.equal(sim.settings.chillMode, true);
+  assert.equal(sim.settings.muted, true);
+  assert.equal(sim.clearShown, false);
+  assert.equal(sim.trialClaimed, false);
+  assert.equal(sim.freeClaims.double, 0);
+  assert.equal(sim.freeClaims.overtime, 0);
+  assert.equal(sim.freeClaims.laser, 0);
+  const round = sim.exportSave();
+  assert.equal(round.v, 2);
+  assert.equal(round.shards, 400);
+  assert.equal(round.levels.C0, 3);
+
+  const full = { ...v2, demoCompleteShown: true, levels: {} };
+  for (const node of SKILL_NODES) full.levels[node.id] = node.maxLevel;
+  const done = new ShardPulseSim({ width: 960, height: 640, rng: makeDeterministicRng(14) });
+  assert.equal(done.importSave(full), true);
+  assert.equal(done.clearShown, true);
+  assert.equal(done.endlessMode, true);
+  assert.equal(done.levels.T2, 3);
+});
+
+test('HUD RUN/BANK match settlement panel after claimDoubleRun and convertDoubleRun', () => {
+  const sim = new ShardPulseSim({ width: 960, height: 640, rng: makeDeterministicRng(41) });
+  let steps = 0;
+  while (sim.phase === 'arena' && steps < 2500) {
+    if (sim.shapes.length > 0) sim.setCursor(sim.shapes[0].x, sim.shapes[0].y, true);
+    sim.step(1 / 30);
+    steps++;
+  }
+  if (sim.phase === 'overtime_prompt') sim.endRun(false);
+  assert.equal(sim.phase, 'tree');
+  const base = sim.lastRunSummary.baseShards;
+  assert.ok(base > 0);
+
+  let hud = hudDisplay(sim);
+  assert.equal(hud.run, sim.lastRunSummary.shards);
+  assert.equal(hud.bank, sim.shards);
+  assert.equal(hud.run, base);
+
+  const bonus = sim.claimDoubleRun();
+  assert.equal(bonus, base);
+  hud = hudDisplay(sim);
+  assert.equal(hud.run, sim.lastRunSummary.shards);
+  assert.equal(hud.run, base * 2);
+  assert.equal(hud.bank, sim.shards);
+  assert.equal(hud.bank, base * 2);
+  // runShards stays at the pre-double settlement figure; HUD must not use it here.
+  assert.equal(sim.runShards, base);
+  assert.notEqual(hud.run, sim.runShards);
+
+  // Convert path on a fresh settlement that is 2X-eligible.
+  const sim2 = new ShardPulseSim({ width: 960, height: 640, rng: makeDeterministicRng(12) });
+  steps = 0;
+  while (sim2.phase === 'arena' && steps < 2000) {
+    if (sim2.shapes.length > 0) sim2.setCursor(sim2.shapes[0].x, sim2.shapes[0].y, true);
+    sim2.step(1 / 30);
+    steps++;
+  }
+  if (sim2.phase === 'overtime_prompt') sim2.endRun(false);
+  assert.equal(sim2.canOfferDoubleRun(), true);
+  const base2 = sim2.lastRunSummary.baseShards;
+  sim2.preRunBank = 80;
+  sim2.shards += 80;
+  const bankBefore = sim2.shards;
+  const cost = Math.max(5, Math.floor(base2 * 0.25));
+  const bonus2 = sim2.convertDoubleRun();
+  assert.ok(bonus2 > 0);
+  hud = hudDisplay(sim2);
+  assert.equal(hud.run, sim2.lastRunSummary.shards);
+  assert.equal(hud.run, base2 * 2);
+  assert.equal(hud.bank, sim2.shards);
+  assert.equal(hud.bank, bankBefore + bonus2 - cost);
+
+  // Mid-run preview still uses runShards.
+  sim2.startRun(false);
+  sim2.runShards = 12;
+  sim2.openInRunSkillTree();
+  hud = hudDisplay(sim2);
+  assert.equal(hud.run, 12);
 });

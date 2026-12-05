@@ -1,25 +1,28 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
-  <meta name="description" content="SHARD PULSE v2（碎片脉冲）：零操作摩擦的 30 秒霓虹几何竞技场微增量游戏。滑动扫碎方块，点亮 15 节点乘区技能树，进化出弹球、聚焦激光塔与连锁电弧满屏爆破。" />
+  <meta name="description" content="SHARD PULSE: a thirty-second neon arena. Break shapes, fill the Pulse Core, and chase a best run." />
   <meta name="theme-color" content="#0B1020" />
-  <title>SHARD PULSE · 碎片脉冲</title>
+  <title>SHARD PULSE</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230B1020'/%3E%3Crect x='8' y='8' width='16' height='16' rx='3' fill='%2322E5FF'/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
   <div id="app">
-    <canvas id="arena-canvas" aria-label="SHARD PULSE 几何竞技场"></canvas>
+    <canvas id="arena-canvas" aria-label="SHARD PULSE arena"></canvas>
 
-    <!-- Safe-margin top HUD (avoids itch.io / CrazyGames edges & bottom-right fullscreen overlay) -->
-    <header id="hud" aria-label="游戏状态栏">
+    <header id="hud" aria-label="Game status">
       <div class="hud-left">
-        <a id="back-lobby" class="icon-btn" href="../" title="返回游戏实验室">←</a>
+        <a id="back-lobby" class="icon-btn" href="../" title="Back to the lab">←</a>
         <div class="brand">
           <h1>SHARD PULSE</h1>
-          <span class="brand-sub">碎片脉冲 <em id="mode-pill" class="mode-tag" hidden>轻松模式</em></span>
+          <span class="brand-sub">
+            <span class="tagline">Thirty-second neon arena</span>
+            <em id="endless-pill" class="mode-tag endless-tag" hidden>ENDLESS</em>
+            <em id="mode-pill" class="mode-tag" hidden>CHILL</em>
+          </span>
         </div>
       </div>
 
@@ -43,100 +46,121 @@
       </div>
 
       <div class="hud-right">
-        <button id="btn-cashout" class="hud-btn" type="button" title="查看技能树（暂停本局，不结算）">
-          <span>技能树</span>
-          <span id="hud-upgrade-badge" class="up-badge" hidden>可升 0</span>
+        <button id="btn-cashout" class="hud-btn" type="button" title="Skill tree preview. Pauses the run and does not settle.">
+          <span>SKILL TREE</span>
+          <span id="hud-upgrade-badge" class="up-badge" hidden>UPGRADES 0</span>
         </button>
-        <button id="btn-pause" class="icon-btn" type="button" aria-pressed="false" aria-label="暂停游戏" title="暂停 / 继续 (Esc)">⏸</button>
-        <button id="btn-settings" class="icon-btn" type="button" aria-expanded="false" aria-controls="settings-popover" title="性能与模式设置">⚙</button>
-        <button id="btn-mute" class="icon-btn" type="button" aria-pressed="false" title="一键静音">🔊</button>
+        <button id="btn-pause" class="icon-btn" type="button" aria-pressed="false" aria-label="PAUSE" title="PAUSE (Esc)">⏸</button>
+        <button id="btn-settings" class="icon-btn" type="button" aria-expanded="false" aria-controls="settings-popover" title="Display and mode">⚙</button>
+        <button id="btn-mute" class="icon-btn" type="button" aria-pressed="false" title="Mute">🔊</button>
       </div>
     </header>
 
-    <!-- Performance & Comfort Settings Popover -->
-    <aside id="settings-popover" hidden aria-label="性能与舒适设置">
+    <aside id="settings-popover" hidden aria-label="Display and mode">
       <div class="set-head">
-        <div class="set-title">画面与模式设置</div>
-        <button id="btn-close-settings" class="set-close-btn" type="button" aria-label="关闭设置并继续">✕</button>
+        <div class="set-title">DISPLAY &amp; MODE</div>
+        <button id="btn-close-settings" class="set-close-btn" type="button" aria-label="Close settings">✕</button>
       </div>
-      <div id="set-pause-note" class="set-pause-note" hidden>⏸ 设置期间倒计时已暂停 · 关闭后继续</div>
+      <div id="set-pause-note" class="set-pause-note" hidden>Timer stays paused until you press RESUME.</div>
       <label class="set-row">
         <span>
-          <strong>轻松解压模式 (Chill)</strong>
-          <small>+10 秒时长 · +25% 碎片 · -20% 血量</small>
+          <strong>Chill Mode</strong>
+          <small>+10s duration · +25% shards · −20% enemy HP</small>
         </span>
         <input id="opt-chill" type="checkbox" />
       </label>
       <label class="set-row">
         <span>
-          <strong>隐藏伤害飘字</strong>
-          <small>后期满屏核爆时保持画面极简清晰</small>
+          <strong>Hide Damage Numbers</strong>
+          <small>Keep late-game explosions readable</small>
         </span>
         <input id="opt-hide-numbers" type="checkbox" />
       </label>
       <label class="set-row">
         <span>
-          <strong>精简特效 (Reduced FX)</strong>
-          <small>减少粒子数量并关闭震屏，低配稳 60fps</small>
+          <strong>Reduced FX</strong>
+          <small>Fewer particles, no screen shake</small>
         </span>
         <input id="opt-reduced-fx" type="checkbox" />
       </label>
-      <div class="set-foot">进度自动静默保存 · Esc / 设置 / 切屏自动暂停</div>
+      <div class="set-links">
+        <button id="btn-privacy" class="ghost-btn" type="button">Privacy Policy</button>
+        <button id="btn-credits" class="ghost-btn" type="button">Credits</button>
+        <button id="btn-reset-save" class="ghost-btn" type="button">Reset Save</button>
+      </div>
+      <div class="set-foot">Progress saves automatically. Switching tabs pauses the run.</div>
     </aside>
 
-    <!-- Manual & Auto Pause Overlay -->
     <div id="pause-overlay" hidden>
       <div class="pause-card" role="dialog" aria-modal="true" aria-labelledby="pause-title">
-        <h2 id="pause-title">已暂停</h2>
-        <p id="pause-desc">倒计时已冻结，点击下方按钮或按 Esc 继续本局</p>
-        <button id="btn-resume" class="play-btn" type="button">▶ 继续本局</button>
+        <h2 id="pause-title">PAUSED</h2>
+        <p id="pause-desc">Your run is frozen. The timer is not counting down.</p>
+        <div class="pause-actions">
+          <button id="btn-resume" class="play-btn" type="button">RESUME</button>
+          <button id="btn-end-run" class="end-run-btn" type="button">END RUN</button>
+        </div>
       </div>
     </div>
 
-    <!-- Lightweight +15s Overtime prompt (centered bottom-safe, clear of bottom-right corner) -->
     <div id="overtime-banner" hidden>
-      <button id="btn-overtime" type="button">
-        <span class="ot-title">⚡ +15s OVERDRIVE 加时</span>
-        <span class="ot-sub">Demo 激励预览 · 不点 2 秒后自动结算</span>
-      </button>
+      <div class="ot-card" role="dialog" aria-modal="true" aria-labelledby="ot-title">
+        <span id="ot-title" class="ot-title">CLAIM +15s</span>
+        <span id="ot-sub" class="ot-sub">Skip to settle this run</span>
+        <div class="ot-actions">
+          <button id="btn-ot-primary" class="bonus-btn" type="button"></button>
+          <button id="btn-ot-convert" class="bonus-btn" type="button" hidden></button>
+          <button id="btn-ot-skip" class="ghost-btn" type="button">SKIP</button>
+        </div>
+        <p id="ot-error" class="reward-error" hidden></p>
+      </div>
     </div>
 
-    <!-- Single-Screen Responsive Radial Skill Tree (no buggy drag/zoom canvas) -->
-    <section id="tree-overlay" hidden aria-label="15 节点网状技能树">
+    <section id="tree-overlay" hidden aria-label="Skill tree">
       <div class="tree-shell">
         <div class="tree-header">
           <div class="summary-group">
             <div class="summary-title">
-              <span id="summary-run-label">第 1 局结算</span>
+              <span id="summary-run-label">SKILL TREE</span>
               <span id="summary-pb" class="pb-tag" hidden>NEW BEST</span>
             </div>
             <div class="summary-stats">
-              <span>本局 <strong id="summary-run-shards">+0</strong> ◆</span>
-              <span>持有 <strong id="tree-total-shards">0</strong> ◆</span>
-              <span>通关进度 <strong id="tree-goal-pct">0%</strong></span>
+              <span>RUN <strong id="summary-run-shards">+0</strong> ◆</span>
+              <span>BANK <strong id="tree-total-shards">0</strong> ◆</span>
             </div>
+            <div class="core-progress">
+              <div class="core-progress-label">
+                <span id="tree-goal-pct">CORE 0 / 63</span>
+                <span id="tree-systems">0 / 15 SYSTEMS ONLINE</span>
+              </div>
+              <div class="core-bar" aria-hidden="true"><span id="core-bar-fill"></span></div>
+            </div>
+            <div id="summary-career" class="summary-career"></div>
           </div>
 
           <div class="tree-actions-top">
-            <button id="btn-settle-run" class="settle-btn" type="button" hidden>提前结算本局</button>
-            <button id="btn-double-run" class="bonus-btn" type="button" hidden>✦ 2X 本局碎片 (Demo)</button>
-            <button id="btn-trial-laser" class="bonus-btn bonus-amber" type="button" hidden>⌖ 免费试用 2 座激光塔</button>
-            <button id="btn-tree-chill" class="ghost-btn" type="button">模式：标准</button>
-            <button id="btn-reset-save" class="ghost-btn" type="button" title="重置存档">重置存档</button>
+            <div id="reward-row" class="reward-row" hidden>
+              <button id="btn-reward-primary" class="bonus-btn" type="button" hidden></button>
+              <button id="btn-reward-convert" class="bonus-btn" type="button" hidden></button>
+              <button id="btn-reward-skip" class="ghost-btn" type="button">SKIP</button>
+            </div>
+            <button id="btn-trial-laser" class="bonus-btn bonus-amber" type="button" hidden>TRY 2 LASER TURRETS</button>
+            <button id="btn-trial-skip" class="ghost-btn" type="button" hidden>SKIP</button>
+            <p id="reward-error" class="reward-error" hidden></p>
+            <button id="btn-tree-chill" class="ghost-btn" type="button">Mode: Standard</button>
           </div>
         </div>
 
         <div class="tree-legend-row" aria-hidden="true">
           <div class="branch-legend">
-            <span><i style="background:#22E5FF"></i>手动增强</span>
-            <span><i style="background:#FF9F1C"></i>物理自动化</span>
-            <span><i style="background:#FF2E93"></i>经济生态</span>
-            <span><i style="background:#FFD700"></i>续航爆发</span>
+            <span><i style="background:#22E5FF"></i>MANUAL</span>
+            <span><i style="background:#FF9F1C"></i>AUTO</span>
+            <span><i style="background:#FF2E93"></i>ECO</span>
+            <span><i style="background:#FFD700"></i>BURST</span>
           </div>
           <div class="state-legend">
-            <span class="st-dot st-afford">可买高亮</span>
-            <span class="st-dot st-max">★ 已满级</span>
-            <span class="st-dot st-lock">🔒 未解锁</span>
+            <span class="st-dot st-afford">Affordable</span>
+            <span class="st-dot st-max">★ Maxed</span>
+            <span class="st-dot st-lock">Locked</span>
           </div>
         </div>
 
@@ -149,34 +173,40 @@
           <div id="node-inspector">
             <div class="insp-main">
               <div class="insp-title-row">
-                <strong id="insp-name">Core Pulse · 核心脉冲</strong>
+                <strong id="insp-name">Core Pulse</strong>
                 <span id="insp-level">Lv.0 / 5</span>
-                <span id="insp-status" class="insp-status">可升级</span>
+                <span id="insp-status" class="insp-status">READY</span>
               </div>
-              <p id="insp-desc">脉冲基础伤害跃升</p>
+              <p id="insp-desc">Pulse base damage jumps</p>
               <p id="insp-next" class="insp-next"></p>
             </div>
-            <button id="btn-buy-node" class="buy-btn" type="button">升级 ◆ 5</button>
+            <button id="btn-buy-node" class="buy-btn" type="button">UPGRADE ◆ 5</button>
           </div>
 
           <button id="btn-play-again" class="play-btn" type="button">
-            <span id="play-again-text">PLAY AGAIN · 再来一局</span>
+            <span id="play-again-text">PLAY AGAIN</span>
             <kbd id="play-again-key">SPACE</kbd>
           </button>
         </footer>
       </div>
     </section>
 
-    <!-- Demo Complete Celebration Modal -->
     <div id="complete-modal" hidden>
       <div class="complete-card" role="dialog" aria-modal="true" aria-labelledby="complete-title">
-        <div class="complete-badge">DEMO COMPLETE</div>
-        <h2 id="complete-title">碎片脉冲 · 核心目标达成！</h2>
+        <div class="complete-badge">CORE STABILIZED</div>
+        <h2 id="complete-title">Pulse Core complete</h2>
         <p id="complete-body"></p>
         <div class="complete-actions">
-          <button id="btn-endless" class="play-btn" type="button">继续无尽模式</button>
-          <button id="btn-complete-reset" class="ghost-btn" type="button">重新体验开荒</button>
+          <button id="btn-endless" class="play-btn" type="button">CONTINUE</button>
         </div>
+      </div>
+    </div>
+
+    <div id="legal-modal" hidden>
+      <div class="legal-card" role="dialog" aria-modal="true" aria-labelledby="legal-title">
+        <h2 id="legal-title">Privacy Policy</h2>
+        <div id="legal-body"></div>
+        <button id="btn-legal-close" class="play-btn" type="button">CLOSE</button>
       </div>
     </div>
   </div>

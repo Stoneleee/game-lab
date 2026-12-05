@@ -1,14 +1,61 @@
-# SHARD PULSE · 碎片脉冲（v2）
+# SHARD PULSE
 
-几何主动微增量 Demo（*Nodebuster* × *Idle Breakout* 融合流）。详细设计与数值演算见 [V2-SPEC.md](./V2-SPEC.md)。
+Thirty-second neon arena. One core, four packs. Clear the Pulse Core by filling all 15 nodes (63/63). Lifetime shards are a stat, not a win gate.
 
-## v2 核心特性
-- **0 秒首屏无摩擦上手**：打开即见 12 个漂浮方块、幽灵光标引导轨迹与目标锁定环；严格 Hover-to-Act 悬停自动攻击，首次命中后才开始倒计时。
-- **乘法乘区 15 节点技能树**：4 态高对比视觉（虚线锁定 / 实线未买 / 呼吸可买 / 实心 `★MAX` 满级）、单屏自适应布局、局内实时 `可升 N` 角标，并内置 **轻松解压模式（Chill Mode）**。
-- **Web 端 60fps 极限稳帧**：全实体定长对象池、同屏目标上限 `54`、单帧电弧上限 `10`、碎片 `1.05s` 强制直吸保底，内置 **隐藏伤害飘字** 与 **精简特效** 开关。
-- **Web 平台工程级兼容**：Schema v2 自动静默存档（含 v1 迁移与坏档容错）、切屏自动暂停、全屏 DPR 重建、安全边距避开 itch.io / CrazyGames 浮层、Web Audio 压限总线 + `MAX_VOICES = 10` 防破音。
+## Play the lab source
 
-## 运行测试
+From this folder:
+
 ```bash
-node --test sim.test.js
+python3 -m http.server 8765
 ```
+
+Open `http://127.0.0.1:8765/`. This boot is the lab pack: Claim / Convert rewards resolve immediately, and the `←` link back to the lab stays.
+
+## Build the packs
+
+```bash
+node pack-build.mjs
+```
+
+| Folder | Platform | Ads | Watch Ad | Instant grant | Lab link |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `dist-y8/` | Y8 | off until a real SDK is wired | hidden | no | hidden |
+| `dist-cg-basic/` | CrazyGames Basic | off | never | no | hidden |
+| `dist-itch/` | itch.io | none | never | no | hidden |
+| `dist-lab/` | lab / Pages | n/a | hidden (Claim preview) | yes, on the ad API only | kept |
+
+Each dist folder is static. Serve that folder, not the repo root:
+
+```bash
+python3 -m http.server 8765 --directory dist-y8
+python3 -m http.server 8766 --directory dist-cg-basic
+python3 -m http.server 8767 --directory dist-itch
+python3 -m http.server 8768 --directory dist-lab
+```
+
+`dist-*/pack-config.js` sets `window.__SHARD_PULSE_PACK__` before the module loads. Official configs force `INSTANT_GRANT` off and remove the lab link from `index.html`.
+
+## Y8 ads
+
+This repo does not contain the official Y8 SDK. `dist-y8` ships with `ADS_ENABLED: false`, so 2X and +15s use Claim (3 and 5 per save) and then Convert. The laser trial is one Claim. No Watch Ad button is shown.
+
+When a real `y8Sdk.showAd({ type: 'reward' })` is available, set `ADS_ENABLED: true` in the Y8 preset and rebuild. Rewards grant only inside `adViewed`. Dismiss, failure, and a missing SDK grant nothing. Do not invent a stand-in SDK.
+
+CrazyGames Full is not built. The `adFinished` switch exists in code and stays unused while `ADS_ENABLED` is false.
+
+## Tests
+
+```bash
+node --check sim.js main.js skills.js sdk.js renderer.js audio.js pack.js rewards.js pack-build.mjs
+node --test sim.test.js rewards.test.js sdk.test.js
+```
+
+## v1 rules that replaced the demo
+
+- Clear once, at 63/63. Then an ENDLESS chase. No prestige.
+- Pause has RESUME and END RUN. The in-run skill tree is a preview: RESUME RUN, no purchases, no 2X, no laser trial.
+- 2X must be resolved before upgrades. It doubles only the unspent run packet.
+- +15s no longer requires Overdrive. The prompt stays up for 6 seconds. Skip or timeout settles with no bonus.
+- The laser trial is stored in the save and cannot be claimed twice.
+- Player-facing copy is English. Privacy Policy and Credits are in settings.
