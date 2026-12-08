@@ -1,0 +1,4 @@
+packs/
+previews/*
+!previews/.gitkeep
+.upload-state/

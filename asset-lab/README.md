@@ -1,14 +1,15 @@
 # Asset Lab · 素材库
 
-Local static gallery and curated CC0 asset packs, prepared for a later copy into Stone’s public Game Lab site at `https://stoneleee.github.io/game-lab/asset-lab/`.
+Gallery and curated CC0 asset packs for Stone’s Game Lab.
 
-This folder has **not** been pushed, deployed, or merged by the collection pass that built it.
+Pack binaries and preview images are hosted on Cloudflare R2:
+
+- Public base: `https://pub-c3a14372e75f44c18d37d2ae9a0c75d4.r2.dev`
+- Live page: https://stoneleee.github.io/game-lab/asset-lab/
+
+This folder keeps only the thin site (HTML/CSS/JSON/MD and pack detail pages). Do not commit `packs/` or binary `previews/` into the repository.
 
 - Browse: `index.html`
 - Credits: `credits.html`
 - Inventory: `inventory.md` and `inventory.json`
-- Packs: `packs/<slug>/` (original files plus the shipped license)
 - Pack pages: `pack/<slug>/`
-- Proposed lobby snippet: `lobby-entry.md`
-
-Serve this directory (or its parent) with any static file server. Links are relative so they also work under the `/game-lab/asset-lab/` GitHub Pages subpath.

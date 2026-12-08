@@ -20,6 +20,7 @@ DOC_LIKE = {".txt", ".md", ".url", ".xml", ".tsx", ".tmx"}
 
 PIXEL_SLUGS = {"pixel-plats", "tiny-dungeon", "tiny-town", "urban-rpg", "bit-plats", "pixel-ui"}
 
+
 # Display order
 ORDER = [
     "new-plats",
@@ -205,7 +206,10 @@ def rel_url(path: Path) -> str:
 
 def find_license(pack: Path) -> Path | None:
     hits = [p for p in pack.iterdir() if p.is_file() and "license" in p.name.lower()]
-    return hits[0] if hits else None
+    if hits:
+        return hits[0]
+    deep = [p for p in pack.rglob("*") if p.is_file() and "license" in p.name.lower()]
+    return deep[0] if deep else None
 
 
 def collect_files(pack: Path) -> list[Path]:
@@ -369,9 +373,11 @@ def nav(active: str, prefix: str) -> str:
 
 
 def footer() -> str:
-    return """<footer class="site">
-  <p>All packs in this first batch were downloaded from official <a href="https://kenney.nl/assets">Kenney</a> pages on 2026-12-02 and include their original license files. Each pack is licensed <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0 1.0 Universal</a> (public domain dedication): commercial use and redistribution are allowed, and attribution is not required.</p>
-  <p>This gallery is a local static prep for a later copy under <code>/game-lab/asset-lab/</code>. It is not itself a claim that the pages have already been deployed.</p>
+    n = len(ORDER) if "ORDER" in globals() and ORDER else ""
+    count = f"{n} packs" if n else "These packs"
+    return f"""<footer class="site">
+  <p>{count} were downloaded from official <a href="https://kenney.nl/assets">Kenney</a> pages and include their original license files. Each pack is licensed <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0 1.0 Universal</a> (public domain dedication): commercial use and redistribution are allowed, and attribution is not required.</p>
+  <p>The original 14 packs are already published at <a href="https://stoneleee.github.io/game-lab/asset-lab/">stoneleee.github.io/game-lab/asset-lab</a>. Later additions in this folder are a local expansion and have not been deployed by the collection pass that added them.</p>
 </footer>"""
 
 
@@ -630,15 +636,15 @@ def build_inventory_md(recs: list[dict], total_bytes: int, total_files: int, ski
             f"[{r['official_source_url']}]({r['official_source_url']}) | {r['unzipped_size_human']} | {r['file_count']} |"
         )
     skip_rows = "\n".join(
-        f"| {s['name']} | {s['reason']} |" for s in skipped
+        f"| {s['name']} | {s.get('official_url', '')} | {s['reason']} |" for s in skipped
     )
     lines = [
         "# Asset Lab inventory",
         "",
-        "Local prep only. Not deployed or merged by this pass.",
+        "The original 14 packs are already live at https://stoneleee.github.io/game-lab/asset-lab/. Later packs in this inventory are a local expansion; this pass does not deploy or open a PR.",
         "",
         f"- Local path: `/workspace/games/asset-lab/`",
-        f"- Intended later public path: `https://stoneleee.github.io/game-lab/asset-lab/`",
+        f"- Public path for the first 14 packs: `https://stoneleee.github.io/game-lab/asset-lab/`",
         f"- Packs: {len(recs)}",
         f"- Total unzipped size: {human_size(total_bytes)} ({total_bytes:,} bytes)",
         f"- Total files: {total_files:,}",
@@ -685,8 +691,8 @@ def build_inventory_md(recs: list[dict], total_bytes: int, total_files: int, ski
     lines += [
         "## Considered but skipped",
         "",
-        "| Item | Why it was skipped |",
-        "| --- | --- |",
+        "| Item | Official URL | Why it was skipped |",
+        "| --- | --- | --- |",
         skip_rows,
         "",
         "## License rule used",
@@ -715,15 +721,28 @@ SKIPPED = [
 ]
 
 
-def main() -> None:
-    raw = json.loads(Path("/tmp/asset-lab-research/downloaded.json").read_text())
-    by_slug = {r["slug"]: r for r in raw}
 
+# Override hardcoded catalogs when tools/pack-meta.json is present.
+_PACK_META_PATH = Path(__file__).resolve().parent / "pack-meta.json"
+if _PACK_META_PATH.exists():
+    PACK_META = json.loads(_PACK_META_PATH.read_text(encoding="utf-8"))
+    if PACK_META.get("order"):
+        ORDER = PACK_META["order"]
+    if PACK_META.get("packs"):
+        META = PACK_META["packs"]
+        PIXEL_SLUGS = {slug for slug, rec in META.items() if rec.get("pixel")}
+    if PACK_META.get("skipped") is not None:
+        SKIPPED = PACK_META["skipped"]
+else:
+    PACK_META = {}
+
+
+def main() -> None:
     recs = []
     for slug in ORDER:
         pack = PACKS / slug
         meta = META[slug]
-        dl = by_slug[slug]
+        dl = meta
         files = collect_files(pack)
         size = sum(f.stat().st_size for f in files)
         lic = find_license(pack)
@@ -777,7 +796,7 @@ def main() -> None:
         "generated": DOWNLOADED,
         "local_path": "/workspace/games/asset-lab/",
         "intended_public_path": "https://stoneleee.github.io/game-lab/asset-lab/",
-        "status": "local prep only, not deployed",
+        "status": "original 14 packs are live; later packs are a local expansion not deployed by this pass",
         "pack_count": len(recs),
         "total_unzipped_bytes": total_bytes,
         "total_unzipped_size_human": human_size(total_bytes),
@@ -841,13 +860,15 @@ Notes:
 - The current lobby CTA label is “开玩 →” for every card. Asset Lab is a library, not a game. Either keep the generic CTA or later special-case this slug / the `素材库` category so the button can say “打开 →”.
 - Do not reuse or replace any existing game slug.
 """
-    (ROOT / "lobby-entry.md").write_text(lobby, encoding="utf-8")
+    # Do not overwrite a lobby draft on later collection passes.
+    if not (ROOT / "lobby-entry.md").exists():
+        (ROOT / "lobby-entry.md").write_text(lobby, encoding="utf-8")
 
     readme = """# Asset Lab · 素材库
 
-Local static gallery and curated CC0 asset packs, prepared for a later copy into Stone’s public Game Lab site at `https://stoneleee.github.io/game-lab/asset-lab/`.
+Local static gallery and curated CC0 asset packs for Stone’s Game Lab.
 
-This folder has **not** been pushed, deployed, or merged by the collection pass that built it.
+The original 14 packs are already live at `https://stoneleee.github.io/game-lab/asset-lab/`. Later packs collected into this folder are a local expansion; the collection pass that added them does **not** push, open a PR, or deploy.
 
 - Browse: `index.html`
 - Credits: `credits.html`
